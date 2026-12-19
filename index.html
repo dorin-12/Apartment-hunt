@@ -96,7 +96,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 #mapbtns{position:absolute;right:10px;top:10px;z-index:500;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #mapbtns button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px}
 #mode{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:600;background:var(--acc);color:#fff;border-radius:8px;padding:8px 12px;font-weight:700;display:none;gap:10px;align-items:center}
-#mode{flex-wrap:wrap;max-width:min(94vw,640px);justify-content:center}
+#mode{flex-wrap:wrap;width:min(92%,600px);box-sizing:border-box;justify-content:center}
 #mode input{flex:1 1 260px;min-height:34px;border:0;border-radius:6px;padding:0 8px;font:inherit;font-weight:400;color:#111;background:#fff}
 #mode button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:6px;min-height:32px;padding:0 10px}
 .lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg);padding:0}
@@ -147,7 +147,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 <div id="map"><canvas id="base"></canvas>
  <div id="legend"></div>
  <div id="mapbtns"><button id="showP" type="button" title="Άνοιγμα πάνελ">« Πάνελ</button><button id="addBtn" type="button">+ Νέο εργοτάξιο</button><button id="fitBtn" type="button">Εμφάνιση όλων</button><select id="baseSel" aria-label="Υπόβαθρο χάρτη" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px;padding:0 6px"><option value="offline">Χάρτης: χωρίς internet</option><option value="streets">Χάρτης: δρόμοι online</option><option value="sat">Χάρτης: δορυφόρος</option></select><button id="bldBtn" type="button" aria-pressed="true">Κτίρια: ναι</button></div>
- <div id="mode"><span id="modeTxt"></span><input id="modePaste" type="text" inputmode="url" placeholder="…ή επικολλήστε σύνδεσμο Google Maps ή συντεταγμένες"><button id="modeGo" type="button">Πήγαινε</button><button id="modeGM" type="button" title="Ανοίγει το Google Maps στο ίδιο σημείο">Google Maps ↗</button><button id="modeClip" type="button" title="Επικόλληση από το πρόχειρο">📋 Επικόλληση</button><button id="modeGPS" type="button" title="Η θέση όπου βρίσκεστε τώρα (GPS)">📍 Είμαι εδώ</button><button id="modeHelp" type="button">;</button><button id="modeX" type="button">Άκυρο</button></div>
+ <div id="mode"><span id="modeTxt"></span><input id="modePaste" type="search" enterkeyhint="search" placeholder="Διεύθυνση ή συντεταγμένες από Google Maps"><button id="modeGo" type="button">🔍 Αναζήτηση</button><button id="modeGM" type="button" title="Ανοίγει το Google Maps στο ίδιο σημείο">Google Maps ↗</button><button id="modeGPS" type="button" title="Η θέση όπου βρίσκεστε τώρα (GPS)">📍 Είμαι εδώ</button><button id="modeX" type="button">Άκυρο</button><div id="modeRes" style="flex-basis:100%;display:none;flex-direction:column;gap:4px"></div></div>
 </div>
 <aside id="panel">
  <button class="grab" id="grab" type="button" aria-label="Αλλαγή μεγέθους πάνελ"></button>
@@ -734,7 +734,7 @@ function renderFilters(soft){const pb=$('pbody');const top=pb.scrollTop;const al
 
 // ---------- modes: add / move
 function startMode(m,code){mode={m,code};$('modeTxt').textContent=m==='add'?'Πατήστε στον χάρτη εκεί που βρίσκεται το νέο εργοτάξιο':'Πατήστε στον χάρτη στο ακριβές σημείο για το '+code;$('modePaste').value='';$('mode').style.display='flex';$('map').style.cursor='crosshair';if(innerWidth<=820)$('panel').classList.add('min')}
-function endMode(){mode=null;$('modePaste').value='';$('mode').style.display='none';$('map').style.cursor=''}
+function endMode(){mode=null;$('modePaste').value='';$('modeRes').style.display='none';$('mode').style.display='none';$('map').style.cursor=''}
 $('modeX').addEventListener('click',endMode);
 // desktop: hide the side panel to see only the map; a pin or the « button brings it back
 function setPanel(show){$('app').classList.toggle('nopanel',!show);try{localStorage.setItem('aptmap-nopanel',show?'':'1')}catch(e){}setTimeout(()=>map.invalidateSize(),50)}
@@ -749,23 +749,25 @@ function parseLoc(t){t=(t||'').trim();if(!t)return null;try{t=decodeURIComponent
  const dms=t.match(/(\d+)°\s*(\d+)['′]\s*([\d.]+)["″]?\s*([NS])\W+(\d+)°\s*(\d+)['′]\s*([\d.]+)["″]?\s*([EW])/i);
  if(dms){const f=(d,m,s,h)=>(+d+m/60+s/3600)*(/[SW]/i.test(h)?-1:1);return{la:+f(dms[1],dms[2],dms[3],dms[4]).toFixed(6),ln:+f(dms[5],dms[6],dms[7],dms[8]).toFixed(6),src:'Pasted coordinates'}}
  return null}
-function pasteGo(){const t=$('modePaste').value;const p=parseLoc(t);
- if(!p){toast(/goo\.gl|maps\.app/i.test(t)?'Ο σύντομος σύνδεσμος (maps.app.goo.gl) δεν περιέχει συντεταγμένες. Πατήστε «;» για να δείτε πώς αντιγράφετε τις συντεταγμένες.':'Δεν βρέθηκαν συντεταγμένες. Πατήστε «;» για οδηγίες.');return}
+// Address search: OpenStreetMap's free geocoder (only the typed address is sent), limited to the Athens area
+async function geoSearch(t){const box=$('modeRes');box.style.display='flex';box.replaceChildren(h('span',{style:'font-weight:400',text:'Αναζήτηση…'}));
+ try{const r=await fetch('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q:t,format:'jsonv2',limit:'5','accept-language':'el',countrycodes:'gr',viewbox:'23.70,38.08,23.82,37.99',bounded:'1'}));const js=await r.json();
+  if(!js.length){box.replaceChildren(h('span',{style:'font-weight:400',text:'Δεν βρέθηκε. Δοκιμάστε μόνο οδό και αριθμό, ή χρησιμοποιήστε το Google Maps.'}));return}
+  box.replaceChildren(h('span',{style:'font-weight:400',text:'Διαλέξτε αποτέλεσμα· ο χάρτης πάει εκεί και μετά πατάτε ακριβώς πάνω στο κτίριο:'}),...js.map(x=>h('button',{type:'button',style:'text-align:left;font-weight:400',text:x.display_name.split(',').slice(0,4).join(','),on:{click:()=>{map.setView([+x.lat,+x.lon],19);box.style.display='none';$('modeTxt').textContent='Πατήστε ακριβώς πάνω στο κτίριο'}}})))}
+ catch(e){box.replaceChildren(h('span',{style:'font-weight:400',text:'Η αναζήτηση δεν λειτουργεί χωρίς internet.'}))}}
+function pasteGo(){const t=$('modePaste').value.trim();if(!t)return;const p=parseLoc(t);
+ if(!p){if(/goo\.gl|maps\.app/i.test(t)){toast('Ο σύντομος σύνδεσμος (maps.app.goo.gl) δεν περιέχει συντεταγμένες. Στο Google Maps πατήστε παρατεταμένα στο κτίριο και αντιγράψτε τις συντεταγμένες.');return}geoSearch(t);return}
  if(Math.abs(p.la-38.03)>0.15||Math.abs(p.ln-23.76)>0.15)toast('Προσοχή: το σημείο είναι μακριά από Νέα Ιωνία / Ηράκλειο. Ελέγξτε το.');
  map.setView([p.la,p.ln],Math.max(map.getZoom(),18));const m=mode;endMode();placeAt(m,p.la,p.ln,p.src)}
 $('modeGo').addEventListener('click',pasteGo);
-$('modeGM').addEventListener('click',()=>{const c=map.getCenter();window.open('https://www.google.com/maps/@'+c.lat.toFixed(6)+','+c.lng.toFixed(6)+','+Math.max(17,map.getZoom())+'z','_blank','noopener');toast('Στο Google Maps: πατήστε παρατεταμένα στο κτίριο, αντιγράψτε τις συντεταγμένες, γυρίστε εδώ και πατήστε «Επικόλληση».')});
-$('modeClip').addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();$('modePaste').value=t;if(parseLoc(t))pasteGo();else toast('Το πρόχειρο δεν έχει συντεταγμένες. Αντιγράψτε τις από το Google Maps.')}catch(e){$('modePaste').focus();toast('Ο browser δεν επέτρεψε την ανάγνωση. Πατήστε παρατεταμένα στο πεδίο και επιλέξτε Επικόλληση.')}});
+$('modeGM').addEventListener('click',()=>{const c=map.getCenter();window.open('https://www.google.com/maps/@'+c.lat.toFixed(6)+','+c.lng.toFixed(6)+','+Math.max(17,map.getZoom())+'z','_blank','noopener');toast('Στο Google Maps: πατήστε παρατεταμένα στο κτίριο, αντιγράψτε τις συντεταγμένες, γυρίστε εδώ, επικολλήστε τες στο πεδίο και πατήστε Αναζήτηση.')});
 $('modeGPS').addEventListener('click',()=>{if(!navigator.geolocation){toast('Η συσκευή δεν δίνει θέση GPS');return}toast('Αναζήτηση θέσης GPS…');
  navigator.geolocation.getCurrentPosition(p=>{const la=+p.coords.latitude.toFixed(6),ln=+p.coords.longitude.toFixed(6),acc=Math.round(p.coords.accuracy);map.setView([la,ln],18);const m=mode;if(!m)return;endMode();
   toast('Θέση GPS με ακρίβεια περίπου ±'+acc+' m'+(acc>30?'. Μπορείτε να τη διορθώσετε μετά με «Μετακίνηση πινέζας».':''));placeAt(m,la,ln,'GPS on site (±'+acc+' m)')},
   e=>toast('Δεν βρέθηκε θέση: '+(e.code===1?'δεν δόθηκε άδεια τοποθεσίας στον browser':e.message)),{enableHighAccuracy:true,timeout:20000,maximumAge:0})});
 $('modePaste').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();pasteGo()}});
 $('modePaste').addEventListener('paste',()=>setTimeout(()=>{if(parseLoc($('modePaste').value))pasteGo()},50));
-$('modeHelp').addEventListener('click',()=>ask('Πώς παίρνετε την ακριβή θέση από το Google Maps:','Εντάξει',()=>true,h('div',{class:'sub',style:'line-height:1.5'},
- h('p',null,h('b',{text:'Υπολογιστής: '}),'ανοίξτε το Google Maps, κάντε δεξί κλικ ακριβώς πάνω στο κτίριο. Η πρώτη γραμμή του μενού είναι οι συντεταγμένες (π.χ. 38.03512, 23.75890). Κάντε κλικ πάνω της για αντιγραφή και επικολλήστε εδώ. Μπορείτε επίσης να επικολλήσετε τη διεύθυνση (URL) από τη γραμμή του browser.'),
- h('p',null,h('b',{text:'Tablet / κινητό: '}),'στην εφαρμογή Google Maps πατήστε παρατεταμένα πάνω στο κτίριο μέχρι να μπει κόκκινη πινέζα. Οι συντεταγμένες εμφανίζονται στη γραμμή αναζήτησης επάνω. Πατήστε τες → Αντιγραφή, γυρίστε εδώ και επικολλήστε.'),
- h('p',null,'Το κουμπί «Κοινοποίηση» του Google Maps δίνει σύντομο σύνδεσμο (maps.app.goo.gl) που δεν περιέχει συντεταγμένες, γι’ αυτό αντιγράψτε τις ίδιες τις συντεταγμένες.'))));
+$('modePaste').addEventListener('focus',()=>{if(!$('modePaste').value&&navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(t=>{if(parseLoc(t)&&!$('modePaste').value){$('modePaste').value=t;toast('Βρέθηκαν συντεταγμένες στο πρόχειρο· πατήστε Αναζήτηση')}}).catch(()=>{})});
 function placeAt(m,la,ln,src){
  if(m.m==='move'){save(m.code,{lat:la,lng:ln,approx:false,locSrc:src});renderSite()}
  else{(()=>{const srcL=src;let touched=false;
