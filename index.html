@@ -44,6 +44,7 @@ h3{font-size:15px;margin:22px 0 8px;font-weight:800}
 .sub{color:var(--mute);font-size:14px}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}
+.btn.danger{background:#c62828;border-color:#c62828;color:#fff}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .btn.on{outline:2px solid var(--acc)}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -91,6 +92,8 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 #mapbtns{position:absolute;right:10px;top:10px;z-index:500;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #mapbtns button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px}
 #mode{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:600;background:var(--acc);color:#fff;border-radius:8px;padding:8px 12px;font-weight:700;display:none;gap:10px;align-items:center}
+#mode{flex-wrap:wrap;max-width:min(94vw,640px);justify-content:center}
+#mode input{flex:1 1 260px;min-height:34px;border:0;border-radius:6px;padding:0 8px;font:inherit;font-weight:400;color:#111;background:#fff}
 #mode button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:6px;min-height:32px;padding:0 10px}
 .lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg);padding:0}
 .lbl::before{display:none}
@@ -140,7 +143,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 <div id="map"><canvas id="base"></canvas>
  <div id="legend"></div>
  <div id="mapbtns"><button id="addBtn" type="button">+ Νέο εργοτάξιο</button><button id="fitBtn" type="button">Εμφάνιση όλων</button><select id="baseSel" aria-label="Υπόβαθρο χάρτη" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px;padding:0 6px"><option value="offline">Χάρτης: χωρίς internet</option><option value="streets">Χάρτης: δρόμοι online</option><option value="sat">Χάρτης: δορυφόρος</option></select><button id="bldBtn" type="button" aria-pressed="true">Κτίρια: ναι</button></div>
- <div id="mode"><span id="modeTxt"></span><button id="modeX" type="button">Άκυρο</button></div>
+ <div id="mode"><span id="modeTxt"></span><input id="modePaste" type="text" inputmode="url" placeholder="…ή επικολλήστε σύνδεσμο Google Maps ή συντεταγμένες"><button id="modeGo" type="button">Πήγαινε</button><button id="modeHelp" type="button">;</button><button id="modeX" type="button">Άκυρο</button></div>
 </div>
 <aside id="panel">
  <button class="grab" id="grab" type="button" aria-label="Αλλαγή μεγέθους πάνελ"></button>
@@ -173,7 +176,7 @@ let db=null,assets=null,map,markers=new Map(),mode=null;
 // ---------- helpers
 function h(t,p,...k){const e=document.createElement(t);if(p)for(const[a,v]of Object.entries(p)){if(v==null||v===false)continue;if(a==='on')for(const[ev,fn]of Object.entries(v))e.addEventListener(ev,fn);else if(a==='text')e.textContent=v;else if(a in e&&a!=='list')e[a]=v;else e.setAttribute(a,v)}for(const c of k.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
-function ask(msg,okTxt,fn,extra){const b=$('dlgBox');b.replaceChildren(h('p',{text:msg}),extra||'',h('div',{class:'btns'},h('button',{class:'btn',type:'button',text:'Άκυρο',on:{click:close}}),h('button',{class:'btn pri',type:'button',text:okTxt,on:{click:()=>{if(fn()!==false)close()}}})));$('dlg').style.display='flex';function close(){$('dlg').style.display='none'}}
+function ask(msg,okTxt,fn,extra){const b=$('dlgBox');b.replaceChildren(h('p',{text:msg}),extra||'',h('div',{class:'btns'},h('button',{class:'btn',type:'button',text:'Άκυρο',on:{click:close}}),h('button',{class:/^Διαγραφή/.test(okTxt)?'btn danger':'btn pri',type:'button',text:okTxt,on:{click:()=>{if(fn()!==false)close()}}})));$('dlg').style.display='flex';function close(){$('dlg').style.display='none'}}
 const https=u=>typeof u==='string'&&/^https:\/\//.test(u)?u:null;
 const mins=s=>{const m=/~\s*(\d+)\s*min/.exec(s||'');return m?+m[1]:null};
 function viewScore(s){const v=[s.front,s.back].filter(Boolean);if(!v.length)return null;if(v.some(x=>/^Building close|^Building </.test(x)))return 'r';if(v.some(x=>/^Building far|^Building 10/.test(x)))return 'a';if(v.some(x=>/^School/.test(x)))return 'p';return 'g'}
@@ -219,7 +222,7 @@ const GP=[
  [/\(street only, approximate\)/g,'(μόνο ο δρόμος, κατά προσέγγιση)'],[/ — not yet confirmed by you/g,' — δεν το έχετε επιβεβαιώσει ακόμη'],
  [/Same address as /g,'Ίδια διεύθυνση με '],[/: Google put plain /g,': το Google έβαλε το σκέτο '],[/ in Chalandri/g,' στο Χαλάνδρι'],
  [/\(OpenStreetMap building, Google agrees within (\d+) m\)/g,'(κτίριο OpenStreetMap, το Google συμφωνεί με απόκλιση έως $1 m)'],[/\(map view only\)/g,'(μόνο από την προβολή χάρτη)'],
- [/Placed by hand on this map/g,'Τοποθετήθηκε με το χέρι σε αυτόν τον χάρτη'],
+ [/Placed by hand on this map/g,'Τοποθετήθηκε με το χέρι σε αυτόν τον χάρτη'],[/Google Maps link/g,'Από σύνδεσμο Google Maps'],[/Pasted coordinates/g,'Από επικολλημένες συντεταγμένες'],
  [/Under construction \(inspections running\)/g,'Υπό κατασκευή (γίνονται έλεγχοι)'],[/Utility connection \(building nearly finished\)/g,'Σύνδεση με δίκτυα (το κτίριο σχεδόν έτοιμο)'],
  [/Council approval only, permit not yet issued/g,'Μόνο έγκριση συμβουλίου, δεν έχει εκδοθεί ακόμη άδεια'],[/Approval only, permit not yet issued/g,'Μόνο έγκριση, δεν έχει εκδοθεί ακόμη άδεια'],
  [/Permit issued \(revised\)/g,'Εκδόθηκε άδεια (αναθεωρημένη)'],[/Permit issued/g,'Εκδόθηκε άδεια'],[/Early lead/g,'Πρώιμη ένδειξη'],
@@ -330,7 +333,7 @@ function refresh(){for(const s of S.sites.values())upsertMarker(s);const v=visib
 // ---------- Excel sync: the .xlsx inside the Sites folder <-> this map (two-way, Apartments tab)
 const XNS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun blocked',rating:'Rating',notes:'Notes'},XK=Object.keys(XF);
-const X={fh:null,name:'',mtime:-1,base:{},pend:{},rows:new Set(),busy:false,err:'',open:false,none:false,last:null,backed:false,again:false};
+const X={del:{},fh:null,name:'',mtime:-1,base:{},pend:{},rows:new Set(),busy:false,err:'',open:false,none:false,last:null,backed:false,again:false};
 const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(b){let c=~0;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return (~c)>>>0}
 async function zpipe(b,s){return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer())}
@@ -431,7 +434,7 @@ async function getBytes(id){return new Uint8Array(await (await api('files/'+id+'
 const folderUrl=id=>'https://drive.google.com/drive/folders/'+id;
 // ---------- start
 async function boot(){folderUI();loadBase();
- try{const r=JSON.parse(localStorage.getItem(LS)||'null');if(r&&r.sites)OV=r.sites;if(r&&r.excel){X.base=r.excel.base||{};X.pend=r.excel.pend||{}}if(r&&r.seed)window.SITES=r.seed;LOCALDIRTY=!!(r&&r.dirty)}catch(e){}
+ try{const r=JSON.parse(localStorage.getItem(LS)||'null');if(r&&r.sites)OV=r.sites;if(r&&r.excel){X.base=r.excel.base||{};X.pend=r.excel.pend||{};X.del=r.excel.del||{}}if(r&&r.seed)window.SITES=r.seed;LOCALDIRTY=!!(r&&r.dirty)}catch(e){}
  applyOV();refresh();fitAll();
  try{const t=JSON.parse(sessionStorage.getItem('aptmap-tok')||'null');if(t&&t.e>Date.now()){D.tok=t.t;D.exp=t.e}}catch(e){}
  if(D.tok)await connect();else{D.state=CLIENT_ID?'signin':'config';statusUI()}}
@@ -452,8 +455,8 @@ async function scanRoot(){const ch=await children(D.root,'id,name,mimeType,modif
   else if(f.name==='sites-data.json')D.data=f;else if(/\.xlsx$/i.test(f.name)&&!f.name.startsWith('~$'))(!D.xl||/permits/i.test(f.name))&&(D.xl=f)}
  D.lock=!!(D.xl&&ch.some(f=>f.name==='~$'+D.xl.name));return ch}
 // ---------- your edits: sites-data.json in the Sites folder (the same file "Open map.html" uses on the PC)
-function payload(){return JSON.stringify({app:'apartment-sites-map',savedAt:new Date().toISOString(),sites:OV,excel:{base:X.base,pend:X.pend}},null,1)}
-function keepLocal(){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend},seed:window.SITES,dirty:LOCALDIRTY}))}catch(e){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend},dirty:LOCALDIRTY}))}catch(e2){}}}
+function payload(){return JSON.stringify({app:'apartment-sites-map',savedAt:new Date().toISOString(),sites:OV,excel:{base:X.base,pend:X.pend,del:X.del}},null,1)}
+function keepLocal(){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend,del:X.del},seed:window.SITES,dirty:LOCALDIRTY}))}catch(e){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend,del:X.del},dirty:LOCALDIRTY}))}catch(e2){}}}
 async function pullData(first){if(!D.data)return;const m=await api('files/'+D.data.id+'?fields=id,modifiedTime&supportsAllDrives=true');if(!first&&m.modifiedTime===D.dataMod)return;
  const j=JSON.parse(new TextDecoder().decode(await getBytes(D.data.id)));const fo=j.sites||{};let changed=false;
  for(const[c,o]of Object.entries(fo)){const mine=OV[c];if(!mine||(o.updated||'')>(mine.updated||'')){OV[c]=o;changed=true}}
@@ -464,21 +467,38 @@ async function pushData(){if(!LOCALDIRTY||D.state!=='ok')return;const blob=new B
  else{const r=await upFile('sites-data.json',D.root,blob,'application/json');D.data=r;const m=await api('files/'+r.id+'?fields=modifiedTime');D.dataMod=m.modifiedTime}
  LOCALDIRTY=false;keepLocal();setStatus('Αποθηκεύτηκε στο Drive ✓')}
 function save(code,patch,fromX){const s=S.sites.get(code);if(!s)return;const now=new Date().toISOString();Object.assign(s,patch,{updated:now});OV[code]={...(OV[code]||{}),...patch,updated:now};LOCALDIRTY=true;keepLocal();upsertMarker(s);if(!fromX)xMark(code,patch);setStatus(D.state==='ok'?'Αποθήκευση…':'Κρατήθηκε σε αυτή τη συσκευή· θα ανέβει στο Drive μόλις συνδεθείτε');soon(1500)}
-function createSite(doc){OV[doc.code]={...doc,updated:new Date().toISOString()};S.sites.set(doc.code,{...doc});LOCALDIRTY=true;keepLocal();soon(500);return Promise.resolve()}
-function deleteSite(code){OV[code]={__deleted:true,updated:new Date().toISOString()};S.sites.delete(code);upsertMarker({code});LOCALDIRTY=true;keepLocal();soon(500)}
+function createSite(doc){delete X.del[doc.code];OV[doc.code]={...doc,updated:new Date().toISOString()};S.sites.set(doc.code,{...doc});LOCALDIRTY=true;keepLocal();soon(500);return Promise.resolve()}
+function deleteSite(code){const now=new Date().toISOString();OV[code]={__deleted:true,purge:true,updated:now};X.del[code]=now;delete X.pend[code];delete X.base[code];S.sites.delete(code);upsertMarker({code});refresh();LOCALDIRTY=true;keepLocal();setStatus('Διαγραφή '+code+'…');soon(300)}
+// Deleted pins: their Drive folder goes to the Drive bin (any device can do it; recoverable for 30 days from the bin)
+async function purgeDeleted(){for(const[c,o]of Object.entries(OV)){if(!(o&&o.__deleted)){if(X.del[c]&&o)delete X.del[c];continue}
+  if(o.updated&&!X.del[c]&&o.purge)X.del[c]=o.updated;if(!o.purge)continue;
+  for(const n of D.names.filter(n=>n===c||n.startsWith(c+' '))){await api('files/'+D.dirs[n]+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});D.names=D.names.filter(x=>x!==n);delete D.dirs[n]}
+  OV[c]={__deleted:true,purge:false,updated:new Date().toISOString()};LOCALDIRTY=true;keepLocal();toast('Το '+c+' διαγράφηκε: ο φάκελος πήγε στον κάδο του Drive.')}}
 // ---------- sync loop
 function soon(ms){clearTimeout(soon.t);soon.t=setTimeout(tick,ms)}
 async function tick(){if(D.state!=='ok')return;if(D.busy){D.again=true;return}D.busy=true;
- try{await scanRoot();await pullData();await ensureNewFolders();await xSync();await pushData();D.msg=''}
+ try{await scanRoot();await pullData();await purgeDeleted();await ensureNewFolders();await xSync();await pushData();D.msg=''}
  catch(e){if(e.message!=='auth'){D.msg=/Failed to fetch|NetworkError/i.test(e.message)?'χωρίς σύνδεση: οι αλλαγές κρατιούνται εδώ':e.message}}
  finally{D.busy=false;statusUI();if(D.again){D.again=false;soon(400)}}}
 setInterval(()=>{if(document.visibilityState==='visible')tick()},20000);
 addEventListener('focus',()=>soon(300));addEventListener('online',()=>soon(300));
 // ---------- site folders in Drive
 function dirOf(s){return D.names.find(n=>n===s.code||n.startsWith(s.code+' '))}
-async function ensureDir(s){let nm=dirOf(s);if(!nm){nm=(s.folder||(s.code+' '+(s.address||''))).replace(/[\\/:*?"<>|]/g,'-').trim();const f=await mkFolder(nm,D.root);D.names.push(nm);D.dirs[nm]=f.id;for(const v of Object.values(SUB))await mkFolder(v,f.id)}return D.dirs[nm]}
+// One folder per site: creation is queued, and Drive is asked again first, so the sync loop and an upload never make two folders
+let DIRQ=Promise.resolve();
+function ensureDir(s){const run=DIRQ.then(()=>mkSiteDir(s));DIRQ=run.catch(()=>{});return run}
+async function mkSiteDir(s){await pickDup(s.code);let nm=dirOf(s);if(nm)return D.dirs[nm];
+ const ex=(await children(D.root,'id,name,mimeType')).filter(f=>f.mimeType===FOLDER&&(f.name===s.code||f.name.startsWith(s.code+' ')));
+ if(ex.length){for(const f of ex)if(!D.names.includes(f.name)){D.names.push(f.name)}D.dirs[ex[0].name]=ex[0].id;return ex[0].id}
+ nm=(s.folder||(s.code+' '+(s.address||''))).replace(/[\\/:*?"<>|]/g,'-').trim();const f=await mkFolder(nm,D.root);
+ for(const[k,v]of Object.entries(SUB)){const g=await mkFolder(v,f.id);D.subs[f.id+'/'+v]=g.id}
+ D.names.push(nm);D.dirs[nm]=f.id;return f.id}
 async function subDir(s,kind){const id=await ensureDir(s);const want=SUB[kind]||SUB.doc;const k=id+'/'+want;if(D.subs[k])return D.subs[k];
  const ch=await children(id,'id,name,mimeType');let f=ch.find(x=>x.mimeType===FOLDER&&x.name===want);if(!f)f=await mkFolder(want,id);return D.subs[k]=f.id}
+// scanRoot: when two folders share a site code, use the one that has files in it
+async function pickDup(code){const ds=D.names.filter(n=>n===code||n.startsWith(code+' '));if(ds.length<2)return;
+ for(const n of ds){const ch=await children(D.dirs[n],'id,mimeType');let any=ch.some(x=>x.mimeType!==FOLDER);if(!any)for(const g of ch)if((await children(g.id,'id')).length){any=true;break}
+  if(any){D.names=[n,...D.names.filter(x=>x!==n)];return}}}
 async function ensureNewFolders(){for(const s of S.sites.values())if(s.kind==='custom'&&!dirOf(s))await ensureDir(s)}
 // ---------- status line
 function setStatus(t){const el=$('stTxt');if(el)el.textContent=t}
@@ -496,8 +516,10 @@ function statusUI(){const b=$('brBox');if(!b)return;b.replaceChildren();const ch
 async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
  const ft=Date.parse(D.xl.modifiedTime),firstRead=X.mtime===-1;X.name=D.xl.name;
  const custom=[...S.sites.values()].filter(s=>s.kind==='custom'&&!X.rows.has(s.code));
- if(ft===X.mtime&&!Object.keys(X.pend).length&&!custom.length&&!X.dirty)return;X.dirty=false;
- const W=await xOpen(await getBytes(D.xl.id));X.rows=new Set(W.byCode.keys());let touched=false,extra=false;
+ if(ft===X.mtime&&!Object.keys(X.pend).length&&!custom.length&&!X.dirty&&!Object.keys(X.del).length)return;X.dirty=false;
+ const W=await xOpen(await getBytes(D.xl.id));let touched=false,extra=false;
+ const delRows=[];for(const c of Object.keys(X.del)){const row=W.byCode.get(c);if(row&&!S.sites.has(c)){delRows.push([c,row]);W.byCode.delete(c)}else delete X.del[c]}
+ X.rows=new Set(W.byCode.keys());
  for(const[code,row]of W.byCode){const s=S.sites.get(code);if(!s)continue;const B=X.base[code]||(X.base[code]={}),P=X.pend[code]||{},patch={};
   for(const k of XK){const col=W.cols[k];if(!col)continue;const ev=xNorm(k,cellVal(row.cells[col],W.SS)),mv=mapVal(s,k);
    if(k in P){if(ev===P[k].v){delete P[k];B[k]=ev}else if(k in B&&ev!==B[k]&&ft>P[k].t){delete P[k];B[k]=ev;if(ev!==mv)patch[k]=ev}}
@@ -513,7 +535,8 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   const nm=dirOf(s);if(nm&&W.cols.folder){const want='HYPERLINK("'+folderUrl(D.dirs[nm])+'","open folder")';const c=row.cells[W.cols.folder];const f=c&&c.getElementsByTagNameNS(XNS,'f')[0];if(!f||f.textContent!==want){setFormula(W,row,W.cols.folder,want);extra=true}}
   const vt=visitText(s);if(vcol&&(cellVal(row.cells[vcol],W.SS)||'')!==vt){setCell(W,row,vcol,vt||null);extra=true}}
  X.open=D.lock;
- if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded)&&!X.open){
+ if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length)&&!X.open){
+  for(const[,row]of delRows)for(const c of Object.values(row.cells)){while(c.firstChild)c.removeChild(c.firstChild);c.removeAttribute('t')}
   for(const s of add){const row=addRow(W,s);const P=X.pend[s.code]||(X.pend[s.code]={});X.base[s.code]={};for(const k of XK){const mv=mapVal(s,k);if(mv!=null&&!(k in P))P[k]={v:mv,t:Date.now()}}
    const nm=dirOf(s);if(nm&&W.cols.folder)setFormula(W,row,W.cols.folder,'HYPERLINK("'+folderUrl(D.dirs[nm])+'","open folder")')}
   const done=[];for(const[code,P]of Object.entries(X.pend)){const row=W.byCode.get(code);if(!row)continue;for(const[k,o]of Object.entries(P))if(W.cols[k]){setCell(W,row,W.cols[k],o.v);done.push([code,k,o.v])}}
@@ -523,7 +546,7 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   if(!X.backed){try{if(D.mapDir&&!(await children(D.mapDir,'id,name')).some(x=>x.name==='backup '+D.xl.name))await upFile('backup '+D.xl.name,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream')}catch(e){}X.backed=true}
   const r=await putFile(D.xl.id,new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   for(const[code,k,v]of done){(X.base[code]||(X.base[code]={}))[k]=v;if(X.pend[code]){delete X.pend[code][k];if(!Object.keys(X.pend[code]).length)delete X.pend[code]}}
-  X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
+  for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
  else X.mtime=ft;
  X.err='';X.last=new Date();keepLocal();if(touched){refresh();if(S.sel)patchPanel();if(firstRead)toast('Οι αλλαγές από το Excel ήρθαν στον χάρτη')}xUI()}
 function visitText(s){return (Array.isArray(s.visits)?s.visits:[]).map(v=>{const a=new Date(v.start);return a.toLocaleDateString('el-GR',{day:'2-digit',month:'2-digit'})+' '+a.toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})+(v.end?'–'+new Date(v.end).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'}):'')}).join('; ')}
@@ -542,13 +565,15 @@ function xUI(){const el=$('xst');if(!el)return;if(D.state!=='ok'){el.textContent
  el.textContent=txt;el.title=X.name||'';el.style.color=warn?'var(--red,#d7263d)':'';el.style.fontWeight=warn?'700':''}
 function xMark(code,patch){if(!XK.some(k=>k in patch)&&!('visits' in patch))return;X.dirty=true;const s=S.sites.get(code);if(!s)return;if(!XK.some(k=>k in patch))return;const P=X.pend[code]||(X.pend[code]={});for(const k of XK)if(k in patch||(k==='status'&&'dropped' in patch))P[k]={v:mapVal(s,k),t:Date.now()}}
 function applyX(code,patch){const p={...patch};if('status' in p){p.status=p.status||'To visit';p.dropped=p.status==='Dropped'}save(code,p,true)}
-function nextCode(la,ln){const near=[...S.sites.values()].filter(s=>s.lat!=null&&/^(NI|IR)-/.test(s.code)).map(s=>[(s.lat-la)**2+((s.lng-ln)*Math.cos(la*Math.PI/180))**2,s.code.slice(0,2)]).sort((a,b)=>a[0]-b[0]).slice(0,5);
- const cnt={NI:0,IR:0};near.forEach(([,p],i)=>cnt[p]+=5-i);const pre=cnt.IR>cnt.NI?'IR':'NI';let max=0;const re=new RegExp('^'+pre+'-(\\d+)');
- for(const c of [...S.sites.keys(),...D.names]){const m=re.exec(c);if(m)max=Math.max(max,+m[1])}
- return pre+'-'+String(max+1).padStart(3,'0')}
+// Area of a new pin: postal code in the address wins; otherwise the 5 nearest sites vote; far from every site = another area
+function guessArea(la,ln,addr){const tk=(addr||'').match(/\b(1\d)\s?(\d{3})\b/);if(tk){const z=tk[1]+tk[2];if(/^1423\d$/.test(z))return'NI';if(/^1412\d$/.test(z))return'IR';return'OT'}
+ const near=[...S.sites.values()].filter(s=>s.lat!=null&&/^(NI|IR)-/.test(s.code)).map(s=>[(s.lat-la)**2+((s.lng-ln)*Math.cos(la*Math.PI/180))**2,s.code.slice(0,2)]).sort((a,b)=>a[0]-b[0]).slice(0,5);
+ if(!near.length||Math.sqrt(near[0][0])*111320>1500)return'OT';const cnt={NI:0,IR:0};near.forEach(([,p],i)=>cnt[p]+=5-i);return cnt.IR>cnt.NI?'IR':'NI'}
+function codeFor(pre){let max=0;const re=new RegExp('^'+pre+'-(\\d+)');for(const c of [...S.sites.keys(),...Object.keys(OV),...D.names]){const m=re.exec(c);if(m)max=Math.max(max,+m[1])}return pre+'-'+String(max+1).padStart(3,'0')}
+async function nextCode(la,ln){return codeFor(guessArea(la,ln))}
 // ---------- photos & files: the files in the site's folder in your Drive
 const URLS=new Map();
-async function listFiles(s){const nm=dirOf(s);if(!nm)return null;const out=[];
+async function listFiles(s){await pickDup(s.code);const nm=dirOf(s);if(!nm)return null;const out=[];
  const top=await children(D.dirs[nm],'id,name,mimeType,thumbnailLink,imageMediaMetadata(time)');
  for(const f of top){if(f.mimeType===FOLDER){const k=Object.entries(SUB).find(([,v])=>v===f.name)?.[0]||'doc';for(const g of await children(f.id,'id,name,mimeType,thumbnailLink,imageMediaMetadata(time)'))if(g.mimeType!==FOLDER)out.push({...g,kind:k})}else out.push({...f,kind:'doc'})}
  return out.sort((a,b)=>(a.kind>b.kind)-(a.kind<b.kind)||a.name.localeCompare(b.name))}
@@ -560,9 +585,11 @@ async function drawFiles(box,s,ro){if(!box)return;if(D.state!=='ok'){box.replace
  box.replaceChildren(...fs.map(f=>{const isImg=/^image\//.test(f.mimeType);const im=isImg?h('img',{alt:f.name,loading:'lazy',on:{click:()=>openLB(imgs,imgs.indexOf(f))}}):null;
   if(im){if(f.thumbnailLink){im.referrerPolicy='no-referrer';im.src=f.thumbnailLink.replace(/=s\d+$/,'=s400');im.onerror=()=>{im.onerror=null;blobUrl(f).then(u=>im.src=u).catch(()=>{})}}else blobUrl(f).then(u=>im.src=u).catch(()=>{})}
   return h('div',{class:'file'},im||h('a',{class:'doc',href:'https://drive.google.com/file/d/'+f.id+'/view',target:'_blank',rel:'noopener'},h('b',{text:/pdf/.test(f.mimeType)?'PDF':'Αρχείο'}),f.name),h('span',{class:'k',text:K[f.kind]||'Αρχείο'}))}))}
-async function upload(code,list,kind){const msg=$('upMsg');let n=0;const s=S.sites.get(code);
- try{const dir=await subDir(s,kind);for(const f of list){msg.textContent='Ανέβασμα '+(++n)+' από '+list.length+'…';await upFile(f.name||('photo-'+Date.now()+'.jpg'),dir,f,f.type)}}
- catch(e){toast('Το ανέβασμα απέτυχε: '+e.message)}msg.textContent='';if(S.sel===code)drawFiles($('files'),S.sites.get(code),false)}
+async function upload(code,list,kind){const msg=$('upMsg');let n=0,ok=0;const s=S.sites.get(code);if(!list.length)return;
+ try{if(D.state!=='ok')throw new Error('δεν είστε συνδεδεμένοι με το Drive');const dir=await subDir(s,kind);
+  for(const f of list){msg.textContent='Ανέβασμα '+(++n)+' από '+list.length+'…';await upFile(f.name||('photo-'+Date.now()+'.jpg'),dir,f,f.type);ok++}
+  toast('Ανέβηκαν '+ok+' αρχεία στο «'+(dirOf(s)||code)+' / '+(SUB[kind]||SUB.doc)+'» στο Drive ✓')}
+ catch(e){toast('Το ανέβασμα απέτυχε'+(ok?' μετά από '+ok+' αρχεία':'')+': '+e.message)}msg.textContent='';if(S.sel===code)drawFiles($('files'),S.sites.get(code),false)}
 // lightbox uses full images
 function lbSrc(f){return blobUrl(f)}
 // ---------- photo sorter: photo time (and GPS) -> site, uploads the originals into "01 Photos"
@@ -620,9 +647,9 @@ function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  // permits
  const pm=(s.permits||[]).map(p=>h('div',{class:'permit'},h('b',{text:p.desc||''}),h('dl',null,...[['Ταιριάζει στο φίλτρο',p.fit],['Όροφοι',p.storeys],['Σοφίτα / Πατάρι',[p.sofita&&'Σοφίτα',p.patari&&'Πατάρι'].filter(Boolean).join(', ')||'—'],['Στάδιο',p.stage],['Φάσεις που έχουν καταγραφεί',steps(p.steps)],['Πρώτη εμφάνιση',p.first],['Τελευταία κίνηση',p.latest],['Μηχανικός',p.engineer],['Τελευταία πράξη',p.act],['Ημερομηνία πράξης',p.actdate],['Ισχύει έως',p.valid],['Σημειώσεις',p.notes]].filter(x=>x[1]!=null&&x[1]!=='').flatMap(([a,b])=>[h('dt',{text:a}),h('dd',{text:gr(String(b))})]))));
  const el=s.early?h('div',{class:'permit'},h('b',{text:gr(s.early.desc||'')}),h('dl',null,h('dt',{text:'Ημερομηνία'}),h('dd',{text:s.early.date||''}),h('dt',{text:'Γιατί έχει σημασία'}),h('dd',{text:gr(s.early.why||'')}))):null;
- pb.replaceChildren(head,btns,h('h3',{text:'Έλεγχος τοποθεσίας'}),facts,h('h3',{text:'Η επίσκεψή μου'}),visBox,form,h('h3',{text:'Φωτογραφίες, σχέδια & έγγραφα'}),up,files,(pm.length||el)?h('h3',{text:'Στοιχεία άδειας (e-Άδειες)'}):null,...pm,el,
+ pb.replaceChildren(head,btns,h('h3',{text:'Έλεγχος τοποθεσίας'}),facts,h('h3',{text:'Η επίσκεψή μου'}),visBox,form,h('h3',{text:'Φωτογραφίες, σχέδια & έγγραφα'}),up,files,(pm.length||el)?h('h3',{text:'Στοιχεία άδειας (e-Άδειες)'}):'',...pm,el||'',
   h('p',{class:'sub',style:'margin-top:16px'},'Θέση: '+gr(s.locSrc||'—')+(s.computedHere?' · Τα στοιχεία για πάρκα, γραμμές και μετρό αυτού του εργοταξίου υπολογίστηκαν από δεδομένα χαρτών Overture/OpenStreetMap.':'')),
-  s.code.startsWith('NEW')||s.kind==='custom'?h('button',{class:'btn',type:'button',text:'Διαγραφή εργοταξίου',disabled:ro,on:{click:()=>ask('Διαγραφή του '+s.code+' από τον χάρτη; Ο φάκελός του στο Drive και η γραμμή του στο Excel μένουν.','Διαγραφή',()=>{deleteSite(s.code);S.sel=null;renderSite()})}}):null);
+  h('button',{class:'btn danger',type:'button',text:'🗑 Διαγραφή εργοταξίου',disabled:ro,on:{click:()=>ask('Διαγραφή του '+s.code+' και όλων όσων σχετίζονται με αυτό;','Διαγραφή όλων',()=>{deleteSite(s.code);S.sel=null;renderSite()},h('ul',{class:'sub',style:'margin:0 0 8px;padding-left:18px;line-height:1.5'},h('li',{text:'η πινέζα και όλες οι σημειώσεις, βαθμολογίες και ώρες επίσκεψης'}),h('li',{text:'ο φάκελος '+(dirOf(s)?'«'+dirOf(s)+'»':'του')+' με όλες τις φωτογραφίες και τα σχέδια (πηγαίνει στον κάδο του Google Drive· επαναφέρεται από εκεί για 30 ημέρες)'}),h('li',{text:'η γραμμή του στο Excel (καρτέλα Apartments) αδειάζει'}),s.kind==='custom'?null:h('li',{text:'Αν θέλετε απλώς να μην το βλέπετε, προτιμήστε την κατάσταση «Απορρίφθηκε»: γίνεται γκρι και πάει στο τέλος.'})))}}));
  pb.scrollTop=0}
 function patchPanel(){const s=S.sites.get(S.sel);if(!s)return;const a=document.activeElement;
  for(const e of document.querySelectorAll('#pbody [data-f]')){if(e===a)continue;const v=String(s[e.dataset.f]??'');if(e.value!==v)e.value=v}
@@ -677,17 +704,48 @@ function renderFilters(soft){const pb=$('pbody');const top=pb.scrollTop;const al
  if(soft)pb.scrollTop=top}
 
 // ---------- modes: add / move
-function startMode(m,code){mode={m,code};$('modeTxt').textContent=m==='add'?'Πατήστε στον χάρτη εκεί που βρίσκεται το νέο εργοτάξιο':'Πατήστε στον χάρτη στο ακριβές σημείο για το '+code;$('mode').style.display='flex';$('map').style.cursor='crosshair';if(innerWidth<=820)$('panel').classList.add('min')}
-function endMode(){mode=null;$('mode').style.display='none';$('map').style.cursor=''}
+function startMode(m,code){mode={m,code};$('modeTxt').textContent=m==='add'?'Πατήστε στον χάρτη εκεί που βρίσκεται το νέο εργοτάξιο':'Πατήστε στον χάρτη στο ακριβές σημείο για το '+code;$('modePaste').value='';$('mode').style.display='flex';$('map').style.cursor='crosshair';if(innerWidth<=820)$('panel').classList.add('min')}
+function endMode(){mode=null;$('modePaste').value='';$('mode').style.display='none';$('map').style.cursor=''}
 $('modeX').addEventListener('click',endMode);
-map.on('click',e=>{if(!mode)return;const{lat,lng}=e.latlng;const m=mode;endMode();const la=+lat.toFixed(6),ln=+lng.toFixed(6);
- if(m.m==='move'){save(m.code,{lat:la,lng:ln,approx:false,locSrc:'Placed by hand on this map'});renderSite()}
- else{(async()=>{const code0=await nextCode(la,ln);
-  const fm=h('div',{class:'form'},h('label',{class:'wide'},'Κωδικός',h('input',{id:'nCode',value:code0})),h('label',{class:'wide'},'Διεύθυνση',h('input',{id:'nAddr',placeholder:'Οδός και αριθμός'})));
-  ask('Νέο εργοτάξιο σε αυτό το σημείο; Ο κωδικός βγαίνει από την περιοχή (NI = Νέα Ιωνία, IR = Ηράκλειο) και τον επόμενο ελεύθερο αριθμό.','Προσθήκη',()=>{const code=$('nCode').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g,'');if(!code||S.sites.has(code)){toast('Επιλέξτε νέο κωδικό που δεν χρησιμοποιείται');return false}
-   const addr=$('nAddr').value.trim();const doc={code,address:addr,lat:la,lng:ln,kind:'custom',status:'To visit',area:code.startsWith('IR')?'Irakleio':'Nea Ionia',locSrc:'Placed by hand on this map',folder:(code+' '+addr).trim(),created:new Date().toISOString()};
+// clicks on the buttons that float over the map must not count as a tap on the map
+for(const id of ['mapbtns','mode'])if($(id)){L.DomEvent.disableClickPropagation($(id));L.DomEvent.disableScrollPropagation($(id))}
+// Read a position from a Google Maps link or plain coordinates
+function parseLoc(t){t=(t||'').trim();if(!t)return null;try{t=decodeURIComponent(t)}catch(e){}
+ const N='(-?\\d{1,3}\\.\\d+)';const pats=[new RegExp('!3d'+N+'!4d'+N),new RegExp('@'+N+','+N),new RegExp('[?&](?:q|query|ll|destination|center|daddr|sll)=(?:loc:)?'+N+'\\s*,\\s*'+N),new RegExp('^'+N+'\\s*[,; ]\\s*'+N+'$'),new RegExp(N+'\\s*,\\s*'+N)];
+ for(const r of pats){const m=t.match(r);if(m){const la=+m[1],ln=+m[2];if(Math.abs(la)<=90&&Math.abs(ln)<=180)return{la:+la.toFixed(6),ln:+ln.toFixed(6),src:/google|goo\.gl/i.test(t)?'Google Maps link':'Pasted coordinates'}}}
+ const dms=t.match(/(\d+)°\s*(\d+)['′]\s*([\d.]+)["″]?\s*([NS])\W+(\d+)°\s*(\d+)['′]\s*([\d.]+)["″]?\s*([EW])/i);
+ if(dms){const f=(d,m,s,h)=>(+d+m/60+s/3600)*(/[SW]/i.test(h)?-1:1);return{la:+f(dms[1],dms[2],dms[3],dms[4]).toFixed(6),ln:+f(dms[5],dms[6],dms[7],dms[8]).toFixed(6),src:'Pasted coordinates'}}
+ return null}
+function pasteGo(){const t=$('modePaste').value;const p=parseLoc(t);
+ if(!p){toast(/goo\.gl|maps\.app/i.test(t)?'Ο σύντομος σύνδεσμος (maps.app.goo.gl) δεν περιέχει συντεταγμένες. Πατήστε «;» για να δείτε πώς αντιγράφετε τις συντεταγμένες.':'Δεν βρέθηκαν συντεταγμένες. Πατήστε «;» για οδηγίες.');return}
+ if(Math.abs(p.la-38.03)>0.15||Math.abs(p.ln-23.76)>0.15)toast('Προσοχή: το σημείο είναι μακριά από Νέα Ιωνία / Ηράκλειο. Ελέγξτε το.');
+ map.setView([p.la,p.ln],Math.max(map.getZoom(),18));const m=mode;endMode();placeAt(m,p.la,p.ln,p.src)}
+$('modeGo').addEventListener('click',pasteGo);
+$('modePaste').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();pasteGo()}});
+$('modePaste').addEventListener('paste',()=>setTimeout(()=>{if(parseLoc($('modePaste').value))pasteGo()},50));
+$('modeHelp').addEventListener('click',()=>ask('Πώς παίρνετε την ακριβή θέση από το Google Maps:','Εντάξει',()=>true,h('div',{class:'sub',style:'line-height:1.5'},
+ h('p',null,h('b',{text:'Υπολογιστής: '}),'ανοίξτε το Google Maps, κάντε δεξί κλικ ακριβώς πάνω στο κτίριο. Η πρώτη γραμμή του μενού είναι οι συντεταγμένες (π.χ. 38.03512, 23.75890). Κάντε κλικ πάνω της για αντιγραφή και επικολλήστε εδώ. Μπορείτε επίσης να επικολλήσετε τη διεύθυνση (URL) από τη γραμμή του browser.'),
+ h('p',null,h('b',{text:'Tablet / κινητό: '}),'στην εφαρμογή Google Maps πατήστε παρατεταμένα πάνω στο κτίριο μέχρι να μπει κόκκινη πινέζα. Οι συντεταγμένες εμφανίζονται στη γραμμή αναζήτησης επάνω. Πατήστε τες → Αντιγραφή, γυρίστε εδώ και επικολλήστε.'),
+ h('p',null,'Το κουμπί «Κοινοποίηση» του Google Maps δίνει σύντομο σύνδεσμο (maps.app.goo.gl) που δεν περιέχει συντεταγμένες, γι’ αυτό αντιγράψτε τις ίδιες τις συντεταγμένες.'))));
+function placeAt(m,la,ln,src){
+ if(m.m==='move'){save(m.code,{lat:la,lng:ln,approx:false,locSrc:src});renderSite()}
+ else{(()=>{const srcL=src;let touched=false;
+  const addrI=h('input',{id:'nAddr',placeholder:'Οδός, αριθμός, ΤΚ (π.χ. Αγίου Γεωργίου 12, 14234)'});
+  const areaS=h('select',{id:'nArea'},h('option',{value:'NI',text:'Νέα Ιωνία (NI)'}),h('option',{value:'IR',text:'Ηράκλειο (IR)'}),h('option',{value:'OT',text:'Άλλη περιοχή'}));
+  const otName=h('input',{id:'nOtName',placeholder:'π.χ. Μαρούσι'}),otPre=h('input',{id:'nOtPre',value:'OT',maxlength:3,style:'text-transform:uppercase'});
+  const otBox=h('div',{class:'form',style:'display:none;grid-column:1/-1'},h('label',null,'Όνομα περιοχής',otName),h('label',null,'Γράμματα κωδικού (2–3)',otPre));
+  const codeI=h('input',{id:'nCode'}),prev=h('p',{class:'sub',style:'grid-column:1/-1;margin:0'});
+  const pre=()=>areaS.value==='OT'?(otPre.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,3)||'OT'):areaS.value;
+  const upd=()=>{if(!touched)areaS.value=guessArea(la,ln,addrI.value);otBox.style.display=areaS.value==='OT'?'grid':'none';codeI.value=codeFor(pre());
+   prev.textContent='Φάκελος που θα δημιουργηθεί: «'+(codeI.value+' '+addrI.value.trim()).trim().replace(/[\\/:*?"<>|]/g,'-')+'»'};
+  addrI.addEventListener('input',upd);areaS.addEventListener('change',()=>{touched=true;upd()});otPre.addEventListener('input',upd);codeI.addEventListener('input',()=>{prev.textContent='Φάκελος που θα δημιουργηθεί: «'+(codeI.value.trim()+' '+addrI.value.trim()).trim()+'»'});
+  const fm=h('div',{class:'form'},h('label',{class:'wide'},'Διεύθυνση',addrI),h('label',{class:'wide'},'Περιοχή',areaS),otBox,h('label',{class:'wide'},'Κωδικός',codeI),prev);upd();
+  ask('Νέο εργοτάξιο σε αυτό το σημείο. Γράψτε τη διεύθυνση και ελέγξτε την περιοχή: ο κωδικός και το όνομα του φακέλου βγαίνουν από αυτά (επόμενος ελεύθερος αριθμός). Ο φάκελος δημιουργείται μόνο όταν πατήσετε Προσθήκη.','Προσθήκη',()=>{const code=codeI.value.trim().toUpperCase().replace(/[^A-Z0-9-]/g,'');if(!code||S.sites.has(code)){toast('Επιλέξτε νέο κωδικό που δεν χρησιμοποιείται');return false}
+   const addr=addrI.value.trim();if(!addr){toast('Γράψτε πρώτα τη διεύθυνση, για να πάρει σωστό όνομα ο φάκελος');return false}if(areaS.value==='OT'&&!otName.value.trim()){toast('Γράψτε το όνομα της περιοχής');return false}
+   const doc={code,address:addr,lat:la,lng:ln,kind:'custom',status:'To visit',area:areaS.value==='IR'?'Irakleio':areaS.value==='NI'?'Nea Ionia':otName.value.trim(),locSrc:srcL,folder:(code+' '+addr).trim(),created:new Date().toISOString()};
    createSite(doc).catch(e=>{toast('Δεν αποθηκεύτηκε: '+e.message);S.sites.delete(code);upsertMarker({code})});select(code,false);
-   soon(800)},fm)})()}});
+   soon(800)},fm)})()}}
+map.on('click',e=>{if(!mode)return;const{lat,lng}=e.latlng;const m=mode;endMode();placeAt(m,+lat.toFixed(6),+lng.toFixed(6),'Placed by hand on this map')});
 $('addBtn').addEventListener('click',()=>{if(!(S.live&&S.canWrite)){toast('Οι αλλαγές είναι κλειστές: η online βάση δεν είναι συνδεδεμένη.');return}startMode('add')});
 function fitAll(onlyVisible){const pts=(onlyVisible?visible():[...S.sites.values()].filter(s=>s.lat!=null)).map(s=>[s.lat,s.lng]);if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:17})}
 $('fitBtn').addEventListener('click',()=>fitAll(true));
