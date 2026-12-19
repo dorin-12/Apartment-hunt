@@ -48,6 +48,7 @@ h3{font-size:15px;margin:22px 0 8px;font-weight:800}
 .sub{color:var(--mute);font-size:14px}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}
+.ckdl{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 10px;margin:8px 0;font-size:13px}.ckdl dt{color:var(--mute)}.ckdl dd{margin:0}
 .btn.danger{background:#c62828;border-color:#c62828;color:#fff}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .btn.on{outline:2px solid var(--acc)}
@@ -482,7 +483,7 @@ async function purgeDeleted(){for(const[c,o]of Object.entries(OV)){if(!(o&&o.__d
 // ---------- sync loop
 function soon(ms){clearTimeout(soon.t);soon.t=setTimeout(tick,ms)}
 async function tick(){if(D.state!=='ok')return;if(D.busy){D.again=true;return}D.busy=true;
- try{await scanRoot();await pullData();await purgeDeleted();await ensureNewFolders();await xSync();await pushData();D.msg='';pump()}
+ try{await scanRoot();await pullData();await purgeDeleted();await ensureNewFolders();await ckScan().catch(e=>console.warn(e));await xSync();await pushData();D.msg='';pump()}
  catch(e){if(e.message!=='auth'){D.msg=/Failed to fetch|NetworkError/i.test(e.message)?'χωρίς σύνδεση: οι αλλαγές κρατιούνται εδώ':e.message}}
  finally{D.busy=false;statusUI();if(D.again){D.again=false;soon(400)}}}
 setInterval(()=>{if(document.visibilityState==='visible')tick()},20000);
@@ -521,7 +522,8 @@ function statusUI(){const b=$('brBox');if(!b)return;b.replaceChildren();const ch
 async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
  const ft=Date.parse(D.xl.modifiedTime),firstRead=X.mtime===-1;X.name=D.xl.name;
  const custom=[...S.sites.values()].filter(s=>s.kind==='custom'&&!X.rows.has(s.code));
- if(ft===X.mtime&&!Object.keys(X.pend).length&&!custom.length&&!X.dirty&&!Object.keys(X.del).length)return;X.dirty=false;
+ const ckH=window.CK_SCHEMA?JSON.stringify([...S.sites.values()].filter(s=>s.ck&&s.ck.v&&Object.keys(s.ck.v).length).map(s=>[s.code,s.address,s.ck])):X.ckH;
+ if(ft===X.mtime&&!Object.keys(X.pend).length&&!custom.length&&!X.dirty&&!Object.keys(X.del).length&&ckH===X.ckH)return;X.dirty=false;
  const W=await xOpen(await getBytes(D.xl.id));let touched=false,extra=false;
  // rows you deleted in Excel: those sites are deleted on the map too (folder to the Drive bin)
  const nowCodes=new Set(W.byCode.keys());
@@ -548,7 +550,9 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   const nm=dirOf(s);if(nm&&W.cols.folder){const want='HYPERLINK("'+folderUrl(D.dirs[nm])+'","open folder")';const c=row.cells[W.cols.folder];const f=c&&c.getElementsByTagNameNS(XNS,'f')[0];if(!f||f.textContent!==want){setFormula(W,row,W.cols.folder,want);extra=true}}
   const vt=visitText(s);if(vcol&&(cellVal(row.cells[vcol],W.SS)||'')!==vt){setCell(W,row,vcol,vt||null);extra=true}}
  X.open=D.lock;
- if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length)&&!X.open){
+ const ckDo=window.CK_SCHEMA&&ckH!==X.ckH&&(ckH!=='[]'||[...W.wb.getElementsByTagNameNS(XNS,'sheet')].some(s=>s.getAttribute('name')==='Φύλλα επίσκεψης'));if(window.CK_SCHEMA&&!ckDo)X.ckH=ckH;
+ if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length||ckDo)&&!X.open){
+  if(ckDo){const d=ckSheetData();await xPutSheet(W,'Φύλλα επίσκεψης',sheetXml(d.a,[10,30,14]));await xPutSheet(W,'Διαμερίσματα',sheetXml(d.u,[10,30,9,11,11,6,6,12,14,13,10,30]))}
   for(const[,row]of delRows)for(const c of Object.values(row.cells)){while(c.firstChild)c.removeChild(c.firstChild);c.removeAttribute('t')}
   for(const s of add){const row=addRow(W,s);const P=X.pend[s.code]||(X.pend[s.code]={});X.base[s.code]={};for(const k of XK){const mv=mapVal(s,k);if(mv!=null&&!(k in P))P[k]={v:mv,t:Date.now()}}
    const nm=dirOf(s);if(nm&&W.cols.folder)setFormula(W,row,W.cols.folder,'HYPERLINK("'+folderUrl(D.dirs[nm])+'","open folder")')}
@@ -559,7 +563,7 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   if(!X.backed){try{if(D.mapDir&&!(await children(D.mapDir,'id,name')).some(x=>x.name==='backup '+D.xl.name))await upFile('backup '+D.xl.name,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream')}catch(e){}X.backed=true}
   const r=await putFile(D.xl.id,new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   for(const[code,k,v]of done){(X.base[code]||(X.base[code]={}))[k]=v;if(X.pend[code]){delete X.pend[code][k];if(!Object.keys(X.pend[code]).length)delete X.pend[code]}}
-  for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
+  if(ckDo)X.ckH=ckH;for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
  else X.mtime=ft;
  X.seen=[...W.byCode.keys()].filter(c=>S.sites.has(c)).concat(add.filter(s=>S.sites.has(s.code)&&W.byCode.has(s.code)).map(s=>s.code));X.seen=[...new Set(X.seen)];X.err='';X.last=new Date();keepLocal();if(touched){refresh();if(S.sel)patchPanel();if(firstRead)toast('Οι αλλαγές από το Excel ήρθαν στον χάρτη')}xUI()}
 function visitText(s){return (Array.isArray(s.visits)?s.visits:[]).map(v=>{const a=new Date(v.start);return a.toLocaleDateString('el-GR',{day:'2-digit',month:'2-digit'})+' '+a.toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})+(v.end?'–'+new Date(v.end).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'}):'')}).join('; ')}
@@ -599,15 +603,76 @@ async function drawFiles(box,s,ro){if(!box)return;if(D.state!=='ok'){box.replace
   if(im){if(f.thumbnailLink){im.referrerPolicy='no-referrer';im.src=f.thumbnailLink.replace(/=s\d+$/,'=s400');im.onerror=()=>{im.onerror=null;blobUrl(f).then(u=>im.src=u).catch(()=>{})}}else blobUrl(f).then(u=>im.src=u).catch(()=>{})}
   return h('div',{class:'file'},im||h('a',{class:'doc',href:'https://drive.google.com/file/d/'+f.id+'/view',target:'_blank',rel:'noopener'},h('b',{text:/pdf/.test(f.mimeType)?'PDF':'Αρχείο'}),f.name),h('span',{class:'k',text:K[f.kind]||'Αρχείο'}))}))}
 // Visit checklist PDF: a copy of the template goes into the site's "03 Documents" as "<code> Φύλλο επίσκεψης.pdf".
-// Template: _map/Φύλλο επίσκεψης.pdf in your Drive (replace it there to change the questions); if missing, the map's own copy is uploaded once.
-const CK_NAME='Φύλλο επίσκεψης.pdf';
-async function ckTemplate(){if(D.ckT)return D.ckT;if(!D.mapDir)throw new Error('δεν βρέθηκε ο φάκελος _map');
- let t=(await children(D.mapDir,'id,name')).find(x=>x.name===CK_NAME);
- if(!t){const b=await (await fetch('checklist.pdf',{cache:'no-cache'})).blob();t=await upFile(CK_NAME,D.mapDir,b,'application/pdf')}return D.ckT=t.id}
+// Template: _map/Φύλλο επίσκεψης.pdf in your Drive; the map's own copy replaces it only when it is an older map version.
+// The answers in each filled PDF are read back (pdf-lib, in this browser) into the site's data, the card and two Excel tabs.
+const CK_NAME='Φύλλο επίσκεψης.pdf',CK_OLD=['113ae05db340dd6280eb38e4d867bd87'];
+function loadJs(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('δεν φορτώθηκε '+src));document.head.appendChild(e)})}
+async function ckLibs(){if(!window.CK_SCHEMA)await loadJs('lib/checklist-schema.js');if(!window.PDFLib)await loadJs('lib/pdf-lib.min.js')}
+async function ckBytes(){if(!D.ckB)D.ckB=await (await fetch('checklist.pdf',{cache:'no-cache'})).blob();return D.ckB}
+async function ckTemplate(){if(D.ckT)return D.ckT;if(!D.mapDir)throw new Error('δεν βρέθηκε ο φάκελος _map');await ckLibs();const V=String(CK_SCHEMA.v);
+ let t=(await children(D.mapDir,'id,name,md5Checksum,appProperties')).find(x=>x.name===CK_NAME);
+ if(!t)t=await upFile(CK_NAME,D.mapDir,await ckBytes(),'application/pdf');
+ else if(CK_OLD.includes(t.md5Checksum)||(t.appProperties&&t.appProperties.aptmapCk&&+t.appProperties.aptmapCk<+V))await putFile(t.id,await ckBytes(),'application/pdf');
+ else return D.ckT=t.id;
+ await api('files/'+t.id+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({appProperties:{aptmapCk:V}})});return D.ckT=t.id}
 async function ensureChecklist(s,open){if(D.state!=='ok')throw new Error('συνδεθείτε πρώτα με το Drive');const dir=await subDir(s,'doc');const nm=s.code+' '+CK_NAME;
- let f=(await children(dir,'id,name,mimeType')).find(x=>x.name===nm);
+ let f=(await children(dir,'id,name,mimeType,md5Checksum')).find(x=>x.name===nm);
+ if(f&&CK_OLD.includes(f.md5Checksum))await putFile(f.id,await ckBytes(),'application/pdf'); // an old, still empty copy: swap in the new questions
  if(!f)f=await api('files/'+(await ckTemplate())+'/copy?supportsAllDrives=true&fields=id,name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:nm,parents:[dir]})});
  if(open)window.open('https://drive.google.com/file/d/'+f.id+'/view','_blank','noopener');return f}
+// read the answers of one filled PDF into {key: text | [chosen options]} following the schema
+async function ckParse(bytes){await ckLibs();const pdf=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:true});const fm=pdf.getForm();const val={};
+ for(const f of fm.getFields()){const n=f.getName();let v;try{v=f.constructor.name==='PDFCheckBox'||typeof f.isChecked==='function'?f.isChecked():(f.getText?f.getText():null)}catch(e){v=null}if(v)val[n]=v}
+ const out={};for(const sec of CK_SCHEMA.s)for(const it of sec.items){
+  if(it.t==='row')for(const [k]of it.f){if(val[k])out[k]=String(val[k]).trim()}
+  else if(it.t==='notes'){if(val[it.k])out[it.k]=String(val[it.k]).trim()}
+  else if(it.t==='checks'){const ch=it.o.filter((o,i)=>val[it.k+'|'+i]===true);const ot=val[it.k+'|other'];if(ot)ch.push(String(ot).trim());if(ch.length)out[it.k]=ch}
+  else if(it.t==='table'){const rows=[];for(let r=1;r<=it.rows;r++){const o={};for(const [c]of it.c){const v=val[it.k+'|'+r+'|'+c];if(v)o[c]=String(v).trim()}if(Object.keys(o).length)rows.push(o)}if(rows.length)out[it.k]=rows}}
+ return out}
+// find every "<code> Φύλλο επίσκεψης.pdf" in Drive with one query; read the ones that changed
+async function ckScan(force){if(D.state!=='ok')return;if(!window.CK_SCHEMA)await loadJs('lib/checklist-schema.js');if(!force&&D.ckAt&&Date.now()-D.ckAt<90000)return;D.ckAt=Date.now();
+ const fs=await listAll("name contains 'Φύλλο επίσκεψης' and mimeType='application/pdf' and trashed=false",'id,name,parents,modifiedTime,md5Checksum');
+ for(const f of fs){if(D.mapDir&&(f.parents||[]).includes(D.mapDir))continue;const code=f.name.split(' ')[0];const s=S.sites.get(code);if(!s)continue;
+  const old=s.ck||{};if(old.mod===f.modifiedTime&&old.file===f.id)continue;
+  let v={};if(!CK_OLD.includes(f.md5Checksum)){try{v=await ckParse(await getBytes(f.id))}catch(e){console.warn('checklist',code,e);continue}}
+  if(JSON.stringify(v)!==JSON.stringify(old.v||{})||old.file!==f.id){save(code,{ck:{mod:f.modifiedTime,file:f.id,v}});X.dirty=true;if(S.sel===code)renderSite()}
+  else{s.ck={...old,mod:f.modifiedTime};OV[code]={...(OV[code]||{}),ck:s.ck};keepLocal()}}}
+// labels for display / Excel
+function ckCols(){const cols=[];for(const sec of CK_SCHEMA.s)for(const it of sec.items){
+ if(it.t==='row')for(const [k,l]of it.f){if(k!=='code'&&k!=='address')cols.push({k,l})}
+ else if(it.t==='checks'||it.t==='notes')cols.push({k:it.k,l:it.l.replace(/:$/,'')});
+ else if(it.t==='table'&&it.k!=='units')cols.push({k:it.k,l:it.title,tbl:it})}return cols}
+function ckText(v,c){const x=v[c.k];if(x==null)return '';if(Array.isArray(x)&&c.tbl)return x.map((r,i)=>(i+1)+') '+c.tbl.c.filter(([k])=>r[k]).map(([k,l])=>l.replace(/\s*\(.*\)/,'')+': '+r[k]).join(', ')).join(' · ');return Array.isArray(x)?x.join(', '):x}
+const ckNum=t=>{if(t==null)return null;let s=String(t).replace(/[€\s]/g,'').replace(/[^\d.,-]/g,'');if(!s)return null;if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/[.,](?=\d{3}(\D|$))/g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:null};
+const UNIT_COLS=[['floor','Όροφος'],['net','Τ.μ. καθαρά'],['gross','Τ.μ. μικτά'],['bed','Υ/Δ'],['bath','WC'],['balc','Μπαλκόνια τ.μ.'],['orient','Προσανατολισμός'],['price','Τιμή €'],['ppm','€ / τ.μ.'],['note','Σημείωση']];
+function unitRow(u){const r=UNIT_COLS.map(([k])=>{const n=['net','gross','bed','bath','balc','price','ppm'].includes(k)?ckNum(u[k]):null;return n!=null?n:(u[k]||'')});
+ const pi=7,ni=1,gi=2,qi=8;if(r[qi]===''&&typeof r[pi]==='number'){const m=typeof r[ni]==='number'?r[ni]:typeof r[gi]==='number'?r[gi]:null;if(m)r[qi]=Math.round(r[pi]/m)}return r}
+// the card section
+function drawCk(box,s){if(!box)return;const v=s.ck&&s.ck.v;box.replaceChildren();
+ if(!v||!Object.keys(v).length){box.append(h('p',{class:'sub',text:s.ck?'Το φύλλο υπάρχει αλλά δεν έχει ακόμη απαντήσεις.':'Πατήστε «📝 Φύλλο επίσκεψης» για να το δημιουργήσετε. Ό,τι συμπληρώνετε εμφανίζεται εδώ και στο Excel.'}));return}
+ if(!window.CK_SCHEMA){ckLibs().then(()=>drawCk(box,s)).catch(()=>{});return}
+ if(v.units){const f=x=>typeof x==='number'?x.toLocaleString('el-GR'):x;box.append(h('p',{style:'margin:6px 0 2px;font-weight:700',text:'Διαμερίσματα'}),h('ul',{style:'margin:0 0 6px;padding-left:18px;font-size:13px'},...v.units.map(u=>{const r=unitRow(u);const parts=[r[0]&&'Όροφος '+r[0],(r[1]||r[2])&&f(r[1]||r[2])+' τ.μ.'+(r[1]?'':' μικτά'),r[3]&&r[3]+' υ/δ',r[7]&&f(r[7])+' €',r[8]&&f(r[8])+' €/τ.μ.',r[6],r[9]].filter(Boolean);return h('li',{text:parts.join(' · ')})})))}
+ const dl=h('dl',{class:'ckdl'});for(const c of ckCols()){const t=ckText(v,c);if(t)dl.append(h('dt',{text:c.l}),h('dd',{text:t}))}box.append(dl);
+ if(s.ck.file)box.append(h('a',{class:'btn',href:'https://drive.google.com/file/d/'+s.ck.file+'/view',target:'_blank',rel:'noopener',text:'Άνοιγμα του PDF'}))}
+// Excel: two tabs written from the PDFs (one-way: PDF -> Excel)
+function ckSheetData(){const cols=ckCols();const a=[['Κωδικός','Διεύθυνση','Ενημέρωση PDF',...cols.map(c=>c.l)]],u=[['Κωδικός','Διεύθυνση',...UNIT_COLS.map(([,l])=>l)]];
+ for(const s of [...S.sites.values()].sort((x,y)=>x.code.localeCompare(y.code))){const v=s.ck&&s.ck.v;if(!v||!Object.keys(v).length)continue;
+  a.push([s.code,s.address||'',{f:'HYPERLINK("https://drive.google.com/file/d/'+s.ck.file+'/view","'+new Date(s.ck.mod).toLocaleDateString('el-GR')+'")'},...cols.map(c=>ckText(v,c))]);
+  for(const x of v.units||[])u.push([s.code,s.address||'',...unitRow(x)])}
+ return{a,u}}
+function sheetXml(rows,widths){const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+ const body=rows.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{const ref=colS(j+1)+(i+1);if(v===''||v==null)return '';if(typeof v==='number')return '<c r="'+ref+'"><v>'+v+'</v></c>';if(typeof v==='object')return '<c r="'+ref+'" t="str"><f>'+esc(v.f)+'</f></c>';return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>'}).join('')+'</row>').join('');
+ const last=colS(Math.max(1,rows[0].length))+Math.max(1,rows.length);
+ return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<worksheet xmlns="'+XNS+'" xmlns:r="'+RNS+'"><dimension ref="A1:'+last+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>'+rows[0].map((_,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+(widths[j]||22)+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A1:'+last+'"/></worksheet>'}
+async function xPutSheet(W,name,xml){const get=n=>W.zs.find(e=>e.name===n);const sh=[...W.wb.getElementsByTagNameNS(XNS,'sheet')].find(s=>s.getAttribute('name')===name);
+ const relE=get('xl/_rels/workbook.xml.rels'),rels=xparse(await ztext(relE));
+ if(sh){const rid=sh.getAttributeNS(RNS,'id');const rel=[...rels.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===rid);const tg=rel.getAttribute('Target');const path=tg.startsWith('/')?tg.slice(1):'xl/'+tg.replace(/^\.\//,'');let e=get(path);if(!e){e={name:path};W.zs.push(e)}await zset(e,xml);return}
+ let n=1;while(get('xl/worksheets/sheet'+n+'.xml'))n++;const path='xl/worksheets/sheet'+n+'.xml';const e={name:path};await zset(e,xml);W.zs.push(e);
+ let rid='rIdAm'+n;const R=rels.documentElement;const nr=rels.createElementNS(R.namespaceURI,'Relationship');nr.setAttribute('Id',rid);nr.setAttribute('Type','http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet');nr.setAttribute('Target','worksheets/sheet'+n+'.xml');R.appendChild(nr);await zset(relE,xser(rels));
+ const shs=W.wb.getElementsByTagNameNS(XNS,'sheets')[0];let max=0;for(const s of shs.getElementsByTagNameNS(XNS,'sheet'))max=Math.max(max,+s.getAttribute('sheetId'));
+ const ns=W.wb.createElementNS(XNS,'sheet');ns.setAttribute('name',name);ns.setAttribute('sheetId',max+1);ns.setAttributeNS(RNS,'r:id',rid);
+ const readMe=[...shs.getElementsByTagNameNS(XNS,'sheet')].find(s=>/^Read me/i.test(s.getAttribute('name')));shs.insertBefore(ns,readMe||null);
+ const ctE=get('[Content_Types].xml'),ct=xparse(await ztext(ctE));const C=ct.documentElement;const o=ct.createElementNS(C.namespaceURI,'Override');o.setAttribute('PartName','/'+path);o.setAttribute('ContentType','application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml');C.appendChild(o);await zset(ctE,xser(ct))}
 // Uploads go through a queue kept on this device (IndexedDB): a photo taken with no signal waits here and goes up later by itself
 const UQ={db:null,busy:false,n:0};
 function qdb(){return UQ.db||(UQ.db=new Promise((ok,no)=>{const r=indexedDB.open('aptmap-uploads',1);r.onupgradeneeded=()=>r.result.createObjectStore('up',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
@@ -677,16 +742,16 @@ function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  const form=h('div',{class:'form'},visited,h('label',null,'Η βαθμολογία μου',stars),sel('front'),sel('noise'),sel('sun'),
   h('label',{class:'wide'},'Λέξεις-κλειδιά (Enter για προσθήκη)',tagBox),ta('contacts','Επαφές (ονόματα, τηλέφωνα, γραφείο πωλήσεων)',s.phone?'Από το φύλλο: '+s.phone:'π.χ. Κατασκευαστής: Νίκος 69xxxxxxxx'),ta('notes','Σημειώσεις'));
  // files
- const files=h('div',{class:'files',id:'files'});drawFiles(files,s,ro);
+ const files=h('div',{class:'files',id:'files'});drawFiles(files,s,ro);const ckBox=h('div',{id:'ckBox'});drawCk(ckBox,s);
  const kind=h('select',{id:'upKind','aria-label':'Τύπος αρχείου'},h('option',{value:'photo',text:'Φωτογραφία'}),h('option',{value:'plan',text:'Σχέδιο / κάτοψη'}),h('option',{value:'doc',text:'Έγγραφο'}));
  const inp=h('input',{type:'file',multiple:true,accept:'image/*,application/pdf',style:'display:none',on:{change:e=>{upload(s.code,[...e.target.files],kind.value);e.target.value=''}}});
  const cam=h('input',{type:'file',accept:'image/*',capture:'environment',style:'display:none',on:{change:e=>{upload(s.code,[...e.target.files],'photo',true);e.target.value=''}}});
- const up=true?h('div',{class:'up'},h('button',{class:'btn pri',type:'button',text:'📷 Φωτογραφία τώρα',on:{click:()=>cam.click()}}),cam,kind,h('button',{class:'btn',type:'button',text:'Προσθήκη αρχείων',on:{click:()=>inp.click()}}),inp,h('button',{class:'btn',type:'button',text:'📝 Φύλλο επίσκεψης',on:{click:async e=>{const b=e.target;b.disabled=true;const w=window.open('about:blank','_blank');try{const f=await ensureChecklist(s,false);if(w)w.location='https://drive.google.com/file/d/'+f.id+'/view';else window.open('https://drive.google.com/file/d/'+f.id+'/view','_blank');drawFiles($('files'),S.sites.get(s.code),false)}catch(er){if(w)w.close();toast('Δεν δημιουργήθηκε: '+er.message)}b.disabled=false}}}),D.state==='ok'&&dirOf(s)?h('a',{class:'btn',href:folderUrl(D.dirs[dirOf(s)]),target:'_blank',rel:'noopener',text:'Φάκελος στο Drive'}):null,h('span',{class:'sub',id:'upMsg'})):h('p',{class:'note',text:'Συνδεθείτε με το Google Drive (κουμπί επάνω) για φωτογραφίες και σχέδια.'});
+ const up=true?h('div',{class:'up'},h('button',{class:'btn pri',type:'button',text:'📷 Φωτογραφία τώρα',on:{click:()=>cam.click()}}),cam,kind,h('button',{class:'btn',type:'button',text:'Προσθήκη αρχείων',on:{click:()=>inp.click()}}),inp,h('button',{class:'btn',type:'button',text:'📝 Φύλλο επίσκεψης',on:{click:async e=>{const b=e.target;b.disabled=true;const w=window.open('about:blank','_blank');try{const f=await ensureChecklist(s,false);D.ckAt=0;if(w)w.location='https://drive.google.com/file/d/'+f.id+'/view';else window.open('https://drive.google.com/file/d/'+f.id+'/view','_blank');drawFiles($('files'),S.sites.get(s.code),false)}catch(er){if(w)w.close();toast('Δεν δημιουργήθηκε: '+er.message)}b.disabled=false}}}),D.state==='ok'&&dirOf(s)?h('a',{class:'btn',href:folderUrl(D.dirs[dirOf(s)]),target:'_blank',rel:'noopener',text:'Φάκελος στο Drive'}):null,h('span',{class:'sub',id:'upMsg'})):h('p',{class:'note',text:'Συνδεθείτε με το Google Drive (κουμπί επάνω) για φωτογραφίες και σχέδια.'});
  const visBox=h('div',{id:'visits'});drawVisits(visBox,s,ro);
  // permits
  const pm=(s.permits||[]).map(p=>h('div',{class:'permit'},h('b',{text:p.desc||''}),h('dl',null,...[['Ταιριάζει στο φίλτρο',p.fit],['Όροφοι',p.storeys],['Σοφίτα / Πατάρι',[p.sofita&&'Σοφίτα',p.patari&&'Πατάρι'].filter(Boolean).join(', ')||'—'],['Στάδιο',p.stage],['Φάσεις που έχουν καταγραφεί',steps(p.steps)],['Πρώτη εμφάνιση',p.first],['Τελευταία κίνηση',p.latest],['Μηχανικός',p.engineer],['Τελευταία πράξη',p.act],['Ημερομηνία πράξης',p.actdate],['Ισχύει έως',p.valid],['Σημειώσεις',p.notes]].filter(x=>x[1]!=null&&x[1]!=='').flatMap(([a,b])=>[h('dt',{text:a}),h('dd',{text:gr(String(b))})]))));
  const el=s.early?h('div',{class:'permit'},h('b',{text:gr(s.early.desc||'')}),h('dl',null,h('dt',{text:'Ημερομηνία'}),h('dd',{text:s.early.date||''}),h('dt',{text:'Γιατί έχει σημασία'}),h('dd',{text:gr(s.early.why||'')}))):null;
- pb.replaceChildren(head,btns,h('h3',{text:'Έλεγχος τοποθεσίας'}),facts,h('h3',{text:'Η επίσκεψή μου'}),visBox,form,h('h3',{text:'Φωτογραφίες, σχέδια & έγγραφα'}),up,files,(pm.length||el)?h('h3',{text:'Στοιχεία άδειας (e-Άδειες)'}):'',...pm,el||'',
+ pb.replaceChildren(head,btns,h('h3',{text:'Έλεγχος τοποθεσίας'}),facts,h('h3',{text:'Η επίσκεψή μου'}),visBox,form,h('h3',{text:'Φωτογραφίες, σχέδια & έγγραφα'}),up,files,h('h3',{text:'Από το φύλλο επίσκεψης'}),ckBox,(pm.length||el)?h('h3',{text:'Στοιχεία άδειας (e-Άδειες)'}):'',...pm,el||'',
   h('p',{class:'sub',style:'margin-top:16px'},'Θέση: '+gr(s.locSrc||'—')+(s.computedHere?' · Τα στοιχεία για πάρκα, γραμμές και μετρό αυτού του εργοταξίου υπολογίστηκαν από δεδομένα χαρτών Overture/OpenStreetMap.':'')),
   h('button',{class:'btn danger',type:'button',text:'🗑 Διαγραφή εργοταξίου',disabled:ro,on:{click:()=>ask('Διαγραφή του '+s.code+' και όλων όσων σχετίζονται με αυτό;','Διαγραφή όλων',()=>{deleteSite(s.code);S.sel=null;renderSite()},h('ul',{class:'sub',style:'margin:0 0 8px;padding-left:18px;line-height:1.5'},h('li',{text:'η πινέζα και όλες οι σημειώσεις, βαθμολογίες και ώρες επίσκεψης'}),h('li',{text:'ο φάκελος '+(dirOf(s)?'«'+dirOf(s)+'»':'του')+' με όλες τις φωτογραφίες και τα σχέδια (πηγαίνει στον κάδο του Google Drive· επαναφέρεται από εκεί για 30 ημέρες)'}),h('li',{text:'η γραμμή του στο Excel (καρτέλα Apartments) αδειάζει'}),s.kind==='custom'?null:h('li',{text:'Αν θέλετε απλώς να μην το βλέπετε, προτιμήστε την κατάσταση «Απορρίφθηκε»: γίνεται γκρι και πάει στο τέλος.'})))}}));
  pb.scrollTop=0}
