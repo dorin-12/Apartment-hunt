@@ -147,7 +147,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 <div id="map"><canvas id="base"></canvas>
  <div id="legend"></div>
  <div id="mapbtns"><button id="showP" type="button" title="Άνοιγμα πάνελ">« Πάνελ</button><button id="addBtn" type="button">+ Νέο εργοτάξιο</button><button id="fitBtn" type="button">Εμφάνιση όλων</button><select id="baseSel" aria-label="Υπόβαθρο χάρτη" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px;padding:0 6px"><option value="offline">Χάρτης: χωρίς internet</option><option value="streets">Χάρτης: δρόμοι online</option><option value="sat">Χάρτης: δορυφόρος</option></select><button id="bldBtn" type="button" aria-pressed="true">Κτίρια: ναι</button></div>
- <div id="mode"><span id="modeTxt"></span><input id="modePaste" type="text" inputmode="url" placeholder="…ή επικολλήστε σύνδεσμο Google Maps ή συντεταγμένες"><button id="modeGo" type="button">Πήγαινε</button><button id="modeHelp" type="button">;</button><button id="modeX" type="button">Άκυρο</button></div>
+ <div id="mode"><span id="modeTxt"></span><input id="modePaste" type="text" inputmode="url" placeholder="…ή επικολλήστε σύνδεσμο Google Maps ή συντεταγμένες"><button id="modeGo" type="button">Πήγαινε</button><button id="modeGM" type="button" title="Ανοίγει το Google Maps στο ίδιο σημείο">Google Maps ↗</button><button id="modeClip" type="button" title="Επικόλληση από το πρόχειρο">📋 Επικόλληση</button><button id="modeGPS" type="button" title="Η θέση όπου βρίσκεστε τώρα (GPS)">📍 Είμαι εδώ</button><button id="modeHelp" type="button">;</button><button id="modeX" type="button">Άκυρο</button></div>
 </div>
 <aside id="panel">
  <button class="grab" id="grab" type="button" aria-label="Αλλαγή μεγέθους πάνελ"></button>
@@ -227,7 +227,7 @@ const GP=[
  [/\(street only, approximate\)/g,'(μόνο ο δρόμος, κατά προσέγγιση)'],[/ — not yet confirmed by you/g,' — δεν το έχετε επιβεβαιώσει ακόμη'],
  [/Same address as /g,'Ίδια διεύθυνση με '],[/: Google put plain /g,': το Google έβαλε το σκέτο '],[/ in Chalandri/g,' στο Χαλάνδρι'],
  [/\(OpenStreetMap building, Google agrees within (\d+) m\)/g,'(κτίριο OpenStreetMap, το Google συμφωνεί με απόκλιση έως $1 m)'],[/\(map view only\)/g,'(μόνο από την προβολή χάρτη)'],
- [/Placed by hand on this map/g,'Τοποθετήθηκε με το χέρι σε αυτόν τον χάρτη'],[/Google Maps link/g,'Από σύνδεσμο Google Maps'],[/Pasted coordinates/g,'Από επικολλημένες συντεταγμένες'],
+ [/Placed by hand on this map/g,'Τοποθετήθηκε με το χέρι σε αυτόν τον χάρτη'],[/Google Maps link/g,'Από σύνδεσμο Google Maps'],[/Pasted coordinates/g,'Από επικολλημένες συντεταγμένες'],[/GPS on site/g,'GPS επιτόπου'],
  [/Under construction \(inspections running\)/g,'Υπό κατασκευή (γίνονται έλεγχοι)'],[/Utility connection \(building nearly finished\)/g,'Σύνδεση με δίκτυα (το κτίριο σχεδόν έτοιμο)'],
  [/Council approval only, permit not yet issued/g,'Μόνο έγκριση συμβουλίου, δεν έχει εκδοθεί ακόμη άδεια'],[/Approval only, permit not yet issued/g,'Μόνο έγκριση, δεν έχει εκδοθεί ακόμη άδεια'],
  [/Permit issued \(revised\)/g,'Εκδόθηκε άδεια (αναθεωρημένη)'],[/Permit issued/g,'Εκδόθηκε άδεια'],[/Early lead/g,'Πρώιμη ένδειξη'],
@@ -738,6 +738,12 @@ function pasteGo(){const t=$('modePaste').value;const p=parseLoc(t);
  if(Math.abs(p.la-38.03)>0.15||Math.abs(p.ln-23.76)>0.15)toast('Προσοχή: το σημείο είναι μακριά από Νέα Ιωνία / Ηράκλειο. Ελέγξτε το.');
  map.setView([p.la,p.ln],Math.max(map.getZoom(),18));const m=mode;endMode();placeAt(m,p.la,p.ln,p.src)}
 $('modeGo').addEventListener('click',pasteGo);
+$('modeGM').addEventListener('click',()=>{const c=map.getCenter();window.open('https://www.google.com/maps/@'+c.lat.toFixed(6)+','+c.lng.toFixed(6)+','+Math.max(17,map.getZoom())+'z','_blank','noopener');toast('Στο Google Maps: πατήστε παρατεταμένα στο κτίριο, αντιγράψτε τις συντεταγμένες, γυρίστε εδώ και πατήστε «Επικόλληση».')});
+$('modeClip').addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();$('modePaste').value=t;if(parseLoc(t))pasteGo();else toast('Το πρόχειρο δεν έχει συντεταγμένες. Αντιγράψτε τις από το Google Maps.')}catch(e){$('modePaste').focus();toast('Ο browser δεν επέτρεψε την ανάγνωση. Πατήστε παρατεταμένα στο πεδίο και επιλέξτε Επικόλληση.')}});
+$('modeGPS').addEventListener('click',()=>{if(!navigator.geolocation){toast('Η συσκευή δεν δίνει θέση GPS');return}toast('Αναζήτηση θέσης GPS…');
+ navigator.geolocation.getCurrentPosition(p=>{const la=+p.coords.latitude.toFixed(6),ln=+p.coords.longitude.toFixed(6),acc=Math.round(p.coords.accuracy);map.setView([la,ln],18);const m=mode;if(!m)return;endMode();
+  toast('Θέση GPS με ακρίβεια περίπου ±'+acc+' m'+(acc>30?'. Μπορείτε να τη διορθώσετε μετά με «Μετακίνηση πινέζας».':''));placeAt(m,la,ln,'GPS on site (±'+acc+' m)')},
+  e=>toast('Δεν βρέθηκε θέση: '+(e.code===1?'δεν δόθηκε άδεια τοποθεσίας στον browser':e.message)),{enableHighAccuracy:true,timeout:20000,maximumAge:0})});
 $('modePaste').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();pasteGo()}});
 $('modePaste').addEventListener('paste',()=>setTimeout(()=>{if(parseLoc($('modePaste').value))pasteGo()},50));
 $('modeHelp').addEventListener('click',()=>ask('Πώς παίρνετε την ακριβή θέση από το Google Maps:','Εντάξει',()=>true,h('div',{class:'sub',style:'line-height:1.5'},
