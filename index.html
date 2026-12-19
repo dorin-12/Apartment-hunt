@@ -438,7 +438,7 @@ async function putFile(id,blob,type){return api('https://www.googleapis.com/uplo
 async function getBytes(id){return new Uint8Array(await (await api('files/'+id+'?alt=media&supportsAllDrives=true',{},true)).arrayBuffer())}
 const folderUrl=id=>'https://drive.google.com/drive/folders/'+id;
 // ---------- start
-async function boot(){folderUI();loadBase();
+async function boot(){folderUI();loadBase();pump().catch(()=>{});
  try{const r=JSON.parse(localStorage.getItem(LS)||'null');if(r&&r.sites)OV=r.sites;if(r&&r.excel){X.base=r.excel.base||{};X.pend=r.excel.pend||{};X.del=r.excel.del||{};X.seen=r.excel.seen||null}if(r&&r.seed)window.SITES=r.seed;LOCALDIRTY=!!(r&&r.dirty)}catch(e){}
  applyOV();refresh();fitAll();
  try{const t=JSON.parse(sessionStorage.getItem('aptmap-tok')||'null');if(t&&t.e>Date.now()){D.tok=t.t;D.exp=t.e}}catch(e){}
@@ -482,7 +482,7 @@ async function purgeDeleted(){for(const[c,o]of Object.entries(OV)){if(!(o&&o.__d
 // ---------- sync loop
 function soon(ms){clearTimeout(soon.t);soon.t=setTimeout(tick,ms)}
 async function tick(){if(D.state!=='ok')return;if(D.busy){D.again=true;return}D.busy=true;
- try{await scanRoot();await pullData();await purgeDeleted();await ensureNewFolders();await xSync();await pushData();D.msg=''}
+ try{await scanRoot();await pullData();await purgeDeleted();await ensureNewFolders();await xSync();await pushData();D.msg='';pump()}
  catch(e){if(e.message!=='auth'){D.msg=/Failed to fetch|NetworkError/i.test(e.message)?'χωρίς σύνδεση: οι αλλαγές κρατιούνται εδώ':e.message}}
  finally{D.busy=false;statusUI();if(D.again){D.again=false;soon(400)}}}
 setInterval(()=>{if(document.visibilityState==='visible')tick()},20000);
@@ -507,7 +507,7 @@ async function pickDup(code){const ds=D.names.filter(n=>n===code||n.startsWith(c
 async function ensureNewFolders(){for(const s of S.sites.values())if(s.kind==='custom'&&!dirOf(s))await ensureDir(s)}
 // ---------- status line
 function setStatus(t){const el=$('stTxt');if(el)el.textContent=t}
-function folderUI(){const st=$('status');st.replaceChildren(h('span',{id:'stTxt'}),' ',h('span',{id:'brBox'}),' ',h('span',{id:'xst'}));statusUI()}
+function folderUI(){const st=$('status');st.replaceChildren(h('span',{id:'stTxt'}),' ',h('span',{id:'brBox'}),' ',h('span',{id:'xst'}),' ',h('span',{id:'qst',style:'font-weight:700'}));statusUI()}
 function statusUI(){const b=$('brBox');if(!b)return;b.replaceChildren();const chip=(t,fn,warn)=>h('button',{class:'chip',type:'button',style:warn?'background:var(--amber);border-color:var(--amber);color:#111':'',text:t,on:{click:fn}});
  if(D.state==='config')b.append(h('span',{text:'Λείπει το Client ID στο config.js.'}));
  else if(D.state==='signin')b.append(chip('Σύνδεση με Google Drive',async()=>{if(await signIn(false))connect()},true),' ',h('span',{class:'sub',text:'(μέχρι τότε οι αλλαγές κρατιούνται σε αυτή τη συσκευή)'}));
@@ -598,11 +598,27 @@ async function drawFiles(box,s,ro){if(!box)return;if(D.state!=='ok'){box.replace
  box.replaceChildren(...fs.map(f=>{const isImg=/^image\//.test(f.mimeType);const im=isImg?h('img',{alt:f.name,loading:'lazy',on:{click:()=>openLB(imgs,imgs.indexOf(f))}}):null;
   if(im){if(f.thumbnailLink){im.referrerPolicy='no-referrer';im.src=f.thumbnailLink.replace(/=s\d+$/,'=s400');im.onerror=()=>{im.onerror=null;blobUrl(f).then(u=>im.src=u).catch(()=>{})}}else blobUrl(f).then(u=>im.src=u).catch(()=>{})}
   return h('div',{class:'file'},im||h('a',{class:'doc',href:'https://drive.google.com/file/d/'+f.id+'/view',target:'_blank',rel:'noopener'},h('b',{text:/pdf/.test(f.mimeType)?'PDF':'Αρχείο'}),f.name),h('span',{class:'k',text:K[f.kind]||'Αρχείο'}))}))}
-async function upload(code,list,kind){const msg=$('upMsg');let n=0,ok=0;const s=S.sites.get(code);if(!list.length)return;
- try{if(D.state!=='ok')throw new Error('δεν είστε συνδεδεμένοι με το Drive');const dir=await subDir(s,kind);
-  for(const f of list){msg.textContent='Ανέβασμα '+(++n)+' από '+list.length+'…';await upFile(f.name||('photo-'+Date.now()+'.jpg'),dir,f,f.type);ok++}
-  toast('Ανέβηκαν '+ok+' αρχεία στο «'+(dirOf(s)||code)+' / '+(SUB[kind]||SUB.doc)+'» στο Drive ✓')}
- catch(e){toast('Το ανέβασμα απέτυχε'+(ok?' μετά από '+ok+' αρχεία':'')+': '+e.message)}msg.textContent='';if(S.sel===code)drawFiles($('files'),S.sites.get(code),false)}
+// Uploads go through a queue kept on this device (IndexedDB): a photo taken with no signal waits here and goes up later by itself
+const UQ={db:null,busy:false,n:0};
+function qdb(){return UQ.db||(UQ.db=new Promise((ok,no)=>{const r=indexedDB.open('aptmap-uploads',1);r.onupgradeneeded=()=>r.result.createObjectStore('up',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
+async function qop(mode,fn){const db=await qdb();return new Promise((ok,no)=>{const tx=db.transaction('up',mode);const st=tx.objectStore('up');let out;const r=fn(st);if(r)r.onsuccess=()=>{out=r.result};tx.oncomplete=()=>ok(out);tx.onerror=()=>no(tx.error)})}
+function qUI(){const el=$('qst');if(el)el.textContent=UQ.n?'📷 '+UQ.n+' '+(UQ.n===1?'αρχείο περιμένει':'αρχεία περιμένουν')+' να ανέβ'+(UQ.n===1?'ει':'ουν')+' στο Drive':''}
+const stamp=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+String(d.getSeconds()).padStart(2,'0');
+async function upload(code,list,kind,cam){if(!list.length)return;let k=0;
+ for(const f of list){const ext=((f.name||'').match(/\.[a-z0-9]+$/i)||[(/pdf/.test(f.type)?'.pdf':'.jpg')])[0];
+  const name=cam||!f.name||/^(image|photo|IMG)?[-_ ]?\d*\.(jpe?g|png|heic)$/i.test(f.name)?code+' '+stamp(new Date(f.lastModified||Date.now()))+(k++?'-'+k:'')+ext:f.name;
+  await qop('readwrite',st=>st.add({code,kind,name,type:f.type,blob:f,t:Date.now()}))}
+ toast(list.length>1?list.length+' αρχεία μπήκαν στη σειρά για ανέβασμα':'Η φωτογραφία κρατήθηκε· ανεβαίνει στο Drive');pump()}
+async function pump(){if(UQ.busy)return;UQ.busy=true;const done={};
+ try{let items=await qop('readonly',st=>st.getAll());UQ.n=items.length;qUI();if(D.state!=='ok'||!items.length)return;
+  for(const it of items){const s=S.sites.get(it.code);
+   if(!s){await qop('readwrite',st=>st.delete(it.id));continue}
+   const msg=$('upMsg');if(msg&&S.sel===it.code)msg.textContent='Ανέβασμα… ('+UQ.n+' σε αναμονή)';
+   const dir=await subDir(s,it.kind);await upFile(it.name,dir,it.blob,it.type);await qop('readwrite',st=>st.delete(it.id));UQ.n--;qUI();
+   const key=it.code+' / '+(SUB[it.kind]||SUB.doc);done[key]=(done[key]||0)+1}}
+ catch(e){if(e.message!=='auth')D.msg=/Failed to fetch|NetworkError/i.test(e.message)?'χωρίς σύνδεση: οι φωτογραφίες περιμένουν σε αυτή τη συσκευή':'ανέβασμα: '+e.message}
+ finally{UQ.busy=false;qUI();const msg=$('upMsg');if(msg)msg.textContent='';const ks=Object.keys(done);
+  if(ks.length){toast('Ανέβηκαν στο Drive ✓ '+ks.map(k=>done[k]+' → '+k).join(', '));if(S.sel&&ks.some(k=>k.startsWith(S.sel+' ')))drawFiles($('files'),S.sites.get(S.sel),false)}}}
 // lightbox uses full images
 function lbSrc(f){return blobUrl(f)}
 // ---------- photo sorter: photo time (and GPS) -> site, uploads the originals into "01 Photos"
@@ -653,9 +669,9 @@ function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  // files
  const files=h('div',{class:'files',id:'files'});drawFiles(files,s,ro);
  const kind=h('select',{id:'upKind','aria-label':'Τύπος αρχείου'},h('option',{value:'photo',text:'Φωτογραφία'}),h('option',{value:'plan',text:'Σχέδιο / κάτοψη'}),h('option',{value:'doc',text:'Έγγραφο'}));
- const inp=h('input',{type:'file',multiple:true,accept:'image/*,application/pdf',style:'display:none',on:{change:e=>upload(s.code,[...e.target.files],kind.value)}});
- const cam=h('input',{type:'file',accept:'image/*',capture:'environment',style:'display:none',on:{change:e=>upload(s.code,[...e.target.files],'photo')}});
- const up=D.state==='ok'?h('div',{class:'up'},h('button',{class:'btn pri',type:'button',text:'📷 Φωτογραφία τώρα',on:{click:()=>cam.click()}}),cam,kind,h('button',{class:'btn',type:'button',text:'Προσθήκη αρχείων',on:{click:()=>inp.click()}}),inp,dirOf(s)?h('a',{class:'btn',href:folderUrl(D.dirs[dirOf(s)]),target:'_blank',rel:'noopener',text:'Φάκελος στο Drive'}):null,h('span',{class:'sub',id:'upMsg'})):h('p',{class:'note',text:'Συνδεθείτε με το Google Drive (κουμπί επάνω) για φωτογραφίες και σχέδια.'});
+ const inp=h('input',{type:'file',multiple:true,accept:'image/*,application/pdf',style:'display:none',on:{change:e=>{upload(s.code,[...e.target.files],kind.value);e.target.value=''}}});
+ const cam=h('input',{type:'file',accept:'image/*',capture:'environment',style:'display:none',on:{change:e=>{upload(s.code,[...e.target.files],'photo',true);e.target.value=''}}});
+ const up=true?h('div',{class:'up'},h('button',{class:'btn pri',type:'button',text:'📷 Φωτογραφία τώρα',on:{click:()=>cam.click()}}),cam,kind,h('button',{class:'btn',type:'button',text:'Προσθήκη αρχείων',on:{click:()=>inp.click()}}),inp,D.state==='ok'&&dirOf(s)?h('a',{class:'btn',href:folderUrl(D.dirs[dirOf(s)]),target:'_blank',rel:'noopener',text:'Φάκελος στο Drive'}):null,h('span',{class:'sub',id:'upMsg'})):h('p',{class:'note',text:'Συνδεθείτε με το Google Drive (κουμπί επάνω) για φωτογραφίες και σχέδια.'});
  const visBox=h('div',{id:'visits'});drawVisits(visBox,s,ro);
  // permits
  const pm=(s.permits||[]).map(p=>h('div',{class:'permit'},h('b',{text:p.desc||''}),h('dl',null,...[['Ταιριάζει στο φίλτρο',p.fit],['Όροφοι',p.storeys],['Σοφίτα / Πατάρι',[p.sofita&&'Σοφίτα',p.patari&&'Πατάρι'].filter(Boolean).join(', ')||'—'],['Στάδιο',p.stage],['Φάσεις που έχουν καταγραφεί',steps(p.steps)],['Πρώτη εμφάνιση',p.first],['Τελευταία κίνηση',p.latest],['Μηχανικός',p.engineer],['Τελευταία πράξη',p.act],['Ημερομηνία πράξης',p.actdate],['Ισχύει έως',p.valid],['Σημειώσεις',p.notes]].filter(x=>x[1]!=null&&x[1]!=='').flatMap(([a,b])=>[h('dt',{text:a}),h('dd',{text:gr(String(b))})]))));
