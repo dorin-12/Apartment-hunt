@@ -34,6 +34,10 @@ header h1{font-size:20px;font-weight:800;font-stretch:112%;margin:0;line-height:
 .leaflet-container{background:transparent;font:inherit}
 #panel{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
 #tabs{display:flex;border-bottom:1px solid var(--line)}
+#panel{position:relative}#hideP{position:absolute;left:0;top:0;width:40px;height:44px;border:0;background:none;font-size:20px;font-weight:700;color:var(--mute);cursor:pointer;z-index:2}#hideP:hover{color:var(--ink)}
+@media(min-width:821px){#tabs{padding-left:40px}#app.nopanel{grid-template-columns:minmax(0,1fr) 0}#app.nopanel #panel{display:none}}
+#showP{display:none}@media(min-width:821px){#app.nopanel #showP{display:inline-flex;align-items:center}}
+@media(max-width:820px){#hideP{display:none}}
 #tabs button{flex:1;height:44px;border:0;background:none;font-weight:700;color:var(--mute);border-bottom:3px solid transparent}
 #tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
 #pbody{overflow:auto;flex:1;padding:14px 16px 40px}
@@ -142,11 +146,12 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 </header>
 <div id="map"><canvas id="base"></canvas>
  <div id="legend"></div>
- <div id="mapbtns"><button id="addBtn" type="button">+ Νέο εργοτάξιο</button><button id="fitBtn" type="button">Εμφάνιση όλων</button><select id="baseSel" aria-label="Υπόβαθρο χάρτη" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px;padding:0 6px"><option value="offline">Χάρτης: χωρίς internet</option><option value="streets">Χάρτης: δρόμοι online</option><option value="sat">Χάρτης: δορυφόρος</option></select><button id="bldBtn" type="button" aria-pressed="true">Κτίρια: ναι</button></div>
+ <div id="mapbtns"><button id="showP" type="button" title="Άνοιγμα πάνελ">« Πάνελ</button><button id="addBtn" type="button">+ Νέο εργοτάξιο</button><button id="fitBtn" type="button">Εμφάνιση όλων</button><select id="baseSel" aria-label="Υπόβαθρο χάρτη" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px;padding:0 6px"><option value="offline">Χάρτης: χωρίς internet</option><option value="streets">Χάρτης: δρόμοι online</option><option value="sat">Χάρτης: δορυφόρος</option></select><button id="bldBtn" type="button" aria-pressed="true">Κτίρια: ναι</button></div>
  <div id="mode"><span id="modeTxt"></span><input id="modePaste" type="text" inputmode="url" placeholder="…ή επικολλήστε σύνδεσμο Google Maps ή συντεταγμένες"><button id="modeGo" type="button">Πήγαινε</button><button id="modeHelp" type="button">;</button><button id="modeX" type="button">Άκυρο</button></div>
 </div>
 <aside id="panel">
  <button class="grab" id="grab" type="button" aria-label="Αλλαγή μεγέθους πάνελ"></button>
+ <button id="hideP" type="button" title="Κλείσιμο πάνελ: μόνο ο χάρτης" aria-label="Κλείσιμο πάνελ">»</button>
  <div id="tabs" role="tablist">
   <button role="tab" data-t="site" aria-selected="true" type="button">Εργοτάξιο</button>
   <button role="tab" data-t="list" aria-selected="false" type="button">Λίστα</button>
@@ -616,7 +621,7 @@ async function sortFiles(list){const out=$('sortOut');out.replaceChildren(h('p',
    for(const r of rows){if(!r.m.code)continue;try{const dir=await subDir(S.sites.get(r.m.code),'photo');e.target.textContent='Ανέβασμα '+(n+1)+'…';await upFile(r.f.name,dir,r.f,r.f.type);n++}catch(err){toast('Δεν ανέβηκε '+r.f.name+': '+err.message)}}
    out.replaceChildren(h('p',{class:'note',text:'Ανέβηκαν '+n+' φωτογραφίες στους φακέλους των εργοταξίων.'}))}}})))}
 // ---------- selection & panel
-function select(code,fly){S.sel=code;const s=S.sites.get(code);refresh();setTab('site');if(s&&fly!==false&&s.lat!=null)map.setView([s.lat,s.lng],Math.max(map.getZoom(),17));if(s&&fly===false&&s.lat!=null&&innerWidth<=820)map.panTo([s.lat,s.lng]);if(innerWidth<=820)$('panel').classList.remove('min')}
+function select(code,fly){if($('app').classList.contains('nopanel'))setPanel(true);S.sel=code;const s=S.sites.get(code);refresh();setTab('site');if(s&&fly!==false&&s.lat!=null)map.setView([s.lat,s.lng],Math.max(map.getZoom(),17));if(s&&fly===false&&s.lat!=null&&innerWidth<=820)map.panTo([s.lat,s.lng]);if(innerWidth<=820)$('panel').classList.remove('min')}
 function setTab(t){S.tab=t;for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===t);if(t==='site')renderSite();else if(t==='list')renderList();else renderFilters()}
 document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.t)));
 const sv=s=>'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+s.lat+','+s.lng;
@@ -715,6 +720,10 @@ function renderFilters(soft){const pb=$('pbody');const top=pb.scrollTop;const al
 function startMode(m,code){mode={m,code};$('modeTxt').textContent=m==='add'?'Πατήστε στον χάρτη εκεί που βρίσκεται το νέο εργοτάξιο':'Πατήστε στον χάρτη στο ακριβές σημείο για το '+code;$('modePaste').value='';$('mode').style.display='flex';$('map').style.cursor='crosshair';if(innerWidth<=820)$('panel').classList.add('min')}
 function endMode(){mode=null;$('modePaste').value='';$('mode').style.display='none';$('map').style.cursor=''}
 $('modeX').addEventListener('click',endMode);
+// desktop: hide the side panel to see only the map; a pin or the « button brings it back
+function setPanel(show){$('app').classList.toggle('nopanel',!show);try{localStorage.setItem('aptmap-nopanel',show?'':'1')}catch(e){}setTimeout(()=>map.invalidateSize(),50)}
+$('hideP').addEventListener('click',()=>setPanel(false));$('showP').addEventListener('click',()=>setPanel(true));
+try{if(localStorage.getItem('aptmap-nopanel')==='1')setPanel(false)}catch(e){}
 // clicks on the buttons that float over the map must not count as a tap on the map
 for(const id of ['mapbtns','mode'])if($(id)){L.DomEvent.disableClickPropagation($(id));L.DomEvent.disableScrollPropagation($(id))}
 // Read a position from a Google Maps link or plain coordinates
