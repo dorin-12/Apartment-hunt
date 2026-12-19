@@ -471,9 +471,9 @@ function createSite(doc){delete X.del[doc.code];OV[doc.code]={...doc,updated:new
 function deleteSite(code){const now=new Date().toISOString();OV[code]={__deleted:true,purge:true,updated:now};X.del[code]=now;delete X.pend[code];delete X.base[code];S.sites.delete(code);upsertMarker({code});refresh();LOCALDIRTY=true;keepLocal();setStatus('Διαγραφή '+code+'…');soon(300)}
 // Deleted pins: their Drive folder goes to the Drive bin (any device can do it; recoverable for 30 days from the bin)
 async function purgeDeleted(){for(const[c,o]of Object.entries(OV)){if(!(o&&o.__deleted)){if(X.del[c]&&o)delete X.del[c];continue}
-  if(o.updated&&!X.del[c]&&o.purge)X.del[c]=o.updated;if(!o.purge)continue;
-  for(const n of D.names.filter(n=>n===c||n.startsWith(c+' '))){await api('files/'+D.dirs[n]+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});D.names=D.names.filter(x=>x!==n);delete D.dirs[n]}
-  OV[c]={__deleted:true,purge:false,updated:new Date().toISOString()};LOCALDIRTY=true;keepLocal();toast('Το '+c+' διαγράφηκε: ο φάκελος πήγε στον κάδο του Drive.')}}
+  if(o.purge===false)continue;if(!X.del[c])X.del[c]=o.updated||new Date().toISOString();let nf=0;
+  for(const n of D.names.filter(n=>n===c||n.startsWith(c+' '))){await api('files/'+D.dirs[n]+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});D.names=D.names.filter(x=>x!==n);delete D.dirs[n];nf++}
+  OV[c]={__deleted:true,purge:false,updated:new Date().toISOString()};LOCALDIRTY=true;keepLocal();toast('Το '+c+' διαγράφηκε'+(nf?': '+nf+(nf>1?' φάκελοι πήγαν':' φάκελος πήγε')+' στον κάδο του Drive.':'.')+' Η γραμμή του στο Excel αδειάζει στον επόμενο συγχρονισμό.');X.dirty=true}}
 // ---------- sync loop
 function soon(ms){clearTimeout(soon.t);soon.t=setTimeout(tick,ms)}
 async function tick(){if(D.state!=='ok')return;if(D.busy){D.again=true;return}D.busy=true;
@@ -556,7 +556,7 @@ function xEnsureCol(W,title){if(W.cols.visited)return W.cols.visited;const hdr=W
  const L=colS(max),N=colS(n);for(const[tag,a]of [['dimension','ref'],['autoFilter','ref']])for(const el of W.doc.getElementsByTagNameNS(XNS,tag))el.setAttribute(a,el.getAttribute(a).replace(new RegExp(':'+L+'(\\d+)$'),':'+N+'$1'));
  for(const dn of W.wb.getElementsByTagNameNS(XNS,'definedName'))if(/Apartments/.test(dn.textContent))dn.textContent=dn.textContent.replace(new RegExp(':\\$'+L+'\\$'),':$'+N+'$');
  W.cols.visited=n;W.colAdded=true;return n}
-function xUI(){const el=$('xst');if(!el)return;if(D.state!=='ok'){el.textContent='';return}const n=Object.values(X.pend).reduce((a,p)=>a+Object.keys(p).length,0);let txt,warn=false;
+function xUI(){const el=$('xst');if(!el)return;if(D.state!=='ok'){el.textContent='';return}const n=Object.values(X.pend).reduce((a,p)=>a+Object.keys(p).length,0)+Object.keys(X.del).length;let txt,warn=false;
  if(X.none)txt='Excel: δεν βρέθηκε αρχείο .xlsx μέσα στον φάκελο';
  else if(X.err){txt='Excel: '+X.err;warn=true}
  else if(X.open&&n){txt='Το Excel είναι ανοιχτό στον υπολογιστή: '+n+' αλλαγ'+(n===1?'ή':'ές')+' θα γραφτ'+(n===1?'εί':'ούν')+' μόλις κλείσει';warn=true}
