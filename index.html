@@ -437,8 +437,10 @@ async function boot(){folderUI();loadBase();
  if(D.tok)await connect();else{D.state=CLIENT_ID?'signin':'config';statusUI()}}
 function applyOV(){S.sites.clear();for(const s of (window.SITES||[]))S.sites.set(s.code,{...s});for(const[c,o]of Object.entries(OV)){if(o&&o.__deleted){S.sites.delete(c);continue}S.sites.set(c,{...(S.sites.get(c)||{code:c}),...o,code:c})}S.live=true;S.canWrite=true}
 async function connect(){try{
-  if(!D.root){const f=await listAll("name='Sites' and mimeType='"+FOLDER+"' and trashed=false",'id,name,modifiedTime');
-   if(f.length===1){D.root=f[0].id}else{D.state='pick';D.cands=f;statusUI();return}}
+  if(!D.root){const seeds=await listAll("name='sites.js' and trashed=false",'id,parents');const roots=new Set();
+   for(const sd of seeds)for(const p of sd.parents||[]){try{const m=await api('files/'+p+'?fields=name,parents&supportsAllDrives=true');if(m.name==='_map'&&m.parents)roots.add(m.parents[0])}catch(e){}}
+   if(roots.size===1){D.root=[...roots][0]}else{const f=await listAll("name='Sites' and mimeType='"+FOLDER+"' and trashed=false",'id,name,modifiedTime');
+    if(!roots.size&&f.length===1){D.root=f[0].id}else{D.state='pick';D.cands=[...roots];statusUI();return}}}
   const meta=await api('files/'+D.root+'?fields=id,name,trashed&supportsAllDrives=true');if(meta.trashed)throw new Error('ο φάκελος είναι στον κάδο');D.rootName=meta.name;localStorage.setItem('aptmap-root-id',D.root);
   await scanRoot();
   if(D.mapDir){const seed=(await children(D.mapDir,'id,name')).find(x=>x.name==='sites.js');if(seed){const t=new TextDecoder().decode(await getBytes(seed.id));window.SITES=JSON.parse(t.slice(t.indexOf('['),t.lastIndexOf(']')+1));0}}
@@ -486,7 +488,7 @@ function statusUI(){const b=$('brBox');if(!b)return;b.replaceChildren();const ch
  else if(D.state==='signin')b.append(chip('Σύνδεση με Google Drive',async()=>{if(await signIn(false))connect()},true),' ',h('span',{class:'sub',text:'(μέχρι τότε οι αλλαγές κρατιούνται σε αυτή τη συσκευή)'}));
  else if(D.state==='expired')b.append(chip('Επανασύνδεση με Google Drive',async()=>{if(await signIn(true)){D.state='ok';tick()}else statusUI()},true));
  else if(D.state==='pick'){const inp=h('input',{type:'text',placeholder:'σύνδεσμος του φακέλου Sites από το Drive',style:'min-width:240px;min-height:32px;border-radius:6px;border:1px solid var(--line);padding:0 8px;background:var(--bg);color:var(--ink)'});
-  b.append((D.cands&&D.cands.length?'Βρέθηκαν '+D.cands.length+' φάκελοι «Sites». ':'Δεν βρέθηκε φάκελος «Sites». ')+'Επικολλήστε τον σύνδεσμό του: ',inp,' ',chip('OK',()=>{const m=/folders\/([\w-]+)|id=([\w-]+)|^([\w-]{20,})$/.exec(inp.value.trim());if(m){D.root=m[1]||m[2]||m[3];connect()}else toast('Δεν είναι σύνδεσμος φακέλου')},true))}
+  b.append((D.cands&&D.cands.length>1?'Βρέθηκαν '+D.cands.length+' φάκελοι με τα εργοτάξια. ':'Δεν βρέθηκε ο φάκελος με τα εργοτάξια (αυτός που έχει μέσα τον _map). ')+'Επικολλήστε τον σύνδεσμό του από το Drive: ',inp,' ',chip('OK',()=>{const m=/folders\/([\w-]+)|id=([\w-]+)|^([\w-]{20,})$/.exec(inp.value.trim());if(m){D.root=m[1]||m[2]||m[3];connect()}else toast('Δεν είναι σύνδεσμος φακέλου')},true))}
  else if(D.state==='error')b.append(h('span',{style:'color:var(--red,#d7263d);font-weight:700',text:'Drive: '+D.msg+' '}),chip('Ξανά',connect),' ',chip('Άλλος φάκελος',()=>{D.root='';localStorage.removeItem('aptmap-root-id');connect()}));
  else if(D.state==='ok'){b.append(h('a',{href:folderUrl(D.root),target:'_blank',rel:'noopener',text:'Drive: '+D.rootName}),' ',chip('Ταξινόμηση φωτογραφιών',openSorter));if(D.msg)b.append(h('span',{class:'sub',text:' '+D.msg}))}
  xUI()}
