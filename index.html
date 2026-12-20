@@ -462,9 +462,11 @@ async function connect(){try{
   if(!(window.SITES||[]).length)throw new Error('δεν βρέθηκε το _map/sites.js μέσα στον φάκελο');
   await pullData(true);D.state='ok';statusUI();applyOV();refresh();if(S.sel)renderSite();tick()}
  catch(e){if(e.message!=='auth'){D.state='error';D.msg=e.message;statusUI()}}}
-async function scanRoot(){const ch=await children(D.root,'id,name,mimeType,modifiedTime');D.names=[];D.dirs={};
+async function scanRoot(){const ch=await children(D.root,'id,name,mimeType,modifiedTime');D.names=[];D.dirs={};const xls=[];
  for(const f of ch){if(f.mimeType===FOLDER){if(f.name==='_map')D.mapDir=f.id;else{D.names.push(f.name);D.dirs[f.name]=f.id}}
-  else if(f.name==='sites-data.json')D.data=f;else if(/\.xlsx$/i.test(f.name)&&!f.name.startsWith('~$'))(!D.xl||/permits/i.test(f.name))&&(D.xl=f)}
+  else if(f.name==='sites-data.json')D.data=f;else if(/\.xlsx$/i.test(f.name)&&!f.name.startsWith('~$'))xls.push(f)}
+ // several workbooks in the folder: use the most recently changed one
+ xls.sort((a,b)=>Date.parse(b.modifiedTime)-Date.parse(a.modifiedTime));D.xl=xls[0]||null;D.xlCount=xls.length;
  D.lock=!!(D.xl&&ch.some(f=>f.name==='~$'+D.xl.name));return ch}
 // ---------- your edits: sites-data.json in the Sites folder (the same file "Open map.html" uses on the PC)
 function payload(){return JSON.stringify({app:'apartment-sites-map',savedAt:new Date().toISOString(),sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen}},null,1)}
@@ -599,7 +601,7 @@ function xLinkOf(c,links,SS){if(!c)return null;const r=c.getAttribute('r');if(li
 async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=false;
  for(const name of ['Visit plan','New buildings','Early leads 2026']){const sh=await xSheet(W,name);if(!sh)continue;let cols=null,day=null;
   for(const r of sh.doc.getElementsByTagNameNS(XNS,'row')){const cells={};for(const c of r.getElementsByTagNameNS(XNS,'c'))cells[cref(c)]=c;
-   const first=cellVal(cells[1],W.SS);const dm=typeof first==='string'&&/^\s*(?:Day|Ημέρα)\s*(\d+)/i.exec(first);if(dm){day=+dm[1];continue}
+   const first=cellVal(cells[1],W.SS);const dm=typeof first==='string'&&/^\s*(?:Day|Ημέρα)\s*(\d+)/i.exec(first);if(dm){day=+dm[1];continue}if(typeof first==='string'&&/^\s*(Not visiting|Dropped|Δεν|Απορρ)/i.test(first)){day=null;continue}
    const vals=Object.entries(cells).map(([n,c])=>[+n,String(cellVal(c,W.SS)??'').trim()]);
    if(vals.some(([,v])=>v==='Site code')){cols={};for(const[n,v]of vals){if(v==='Site code')cols.code=n;if(v==='Stop')cols.stop=n;if(/^(Map|Google Maps)$/i.test(v))cols.map=n}continue}
    if(!cols||!cols.code)continue;const code=String(cellVal(cells[cols.code],W.SS)??'').trim();if(!S.sites.has(code))continue;
