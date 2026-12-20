@@ -106,7 +106,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 .lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg);padding:0}
 .lbl::before{display:none}
 #map:not(.z16) .lbl.site{display:none}
-.st{font-weight:800;font-size:12px;color:var(--rail)}
+.st{font-weight:800;font-size:12px;color:var(--rail)}.st.fut{color:#2563eb}.lbl.fut{color:#2563eb;font-style:italic}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:2000;display:none;flex-direction:column}
 #lb .strip{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
 #lb .strip>div{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;padding:10px}
@@ -142,6 +142,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
  <div id="lowLeft">
  <select id="colorBy" aria-label="Χρωματισμός πινεζών">
   <option value="metro">Χρώμα: απόσταση από μετρό</option>
+  <option value="future">Χρώμα: μελλοντικό μετρό (Γραμμή 4)</option>
   <option value="park">Χρώμα: πλησιέστερο πάρκο</option>
   <option value="view">Χρώμα: θέα</option>
   <option value="stage">Χρώμα: στάδιο κατασκευής</option>
@@ -179,7 +180,10 @@ const VIEW=['Building close','Building far','Open street','Park','School'];
 const BACK=VIEW;
 const OPTS={front:VIEW,back:BACK,facing:['N','NE','E','SE','S','SW','W','NW'],noise:['Quiet','Moderate','Loud'],sun:['No','Partly','Yes']};
 const LBL={front:'Η πρόσοψη στον δρόμο βλέπει σε',back:'Η πίσω όψη βλέπει σε',facing:'Τα κύρια μπαλκόνια βλέπουν',noise:'Θόρυβος',sun:'Ήλιος κρυμμένος από ψηλότερα κτίρια'};
-const C={g:'#1f9e5a',a:'#e89f0c',r:'#d7263d',p:'#7c3aed',n:'#8a939c'};
+const C={g:'#1f9e5a',a:'#e89f0c',r:'#d7263d',p:'#7c3aed',n:'#8a939c',fb:'#2563eb',fp:'#9333ea',fg:'#9ca3af'};
+// Future metro (Line 4 etc.): its own colours, so it never looks like today's metro
+const FUT=[['Βεΐκου',38.01928,23.75588,'Γραμμή 4, υπό κατασκευή (~2030)'],['Άνω Νέα Ιωνία',38.03206,23.75798,'Γραμμή 4, σχεδιάζεται'],['Νέα Φιλαδέλφεια',38.03384,23.73779,'Γραμμή 4, σχεδιάζεται'],['Πεύκη',38.05858,23.79261,'Γραμμή 4, σχεδιάζεται'],['Λυκόβρυση',38.06954,23.78260,'Γραμμή 4, σχεδιάζεται'],['Ολυμπιακό Στάδιο',38.03255,23.79444,'σχεδιάζεται']];
+const metroBandOf=t=>!t?null:/^\s*≤\s*10/.test(t)?'g':/^\s*10\s*[–-]\s*15/.test(t)?'a':/^\s*>\s*15/.test(t)?'r':null;
 const S={sites:new Map(),sel:null,tab:'site',colorBy:'metro',q:'',f:{day:new Set(),metro:new Set(),stage:new Set(),fit:new Set(),view:new Set(),status:new Set(),tags:new Set(),park3:false,quiet:false,sun6:false,hideDropped:false,minRating:0},sort:'code',live:false,canWrite:false,bld:true};
 let db=null,assets=null,map,markers=new Map(),mode=null;
 
@@ -192,18 +196,19 @@ const mins=s=>{const m=/~\s*(\d+)\s*min/.exec(s||'');return m?+m[1]:null};
 function viewScore(s){const v=[s.front,s.back].filter(Boolean);if(!v.length)return null;if(v.some(x=>/^Building close|^Building </.test(x)))return 'r';if(v.some(x=>/^Building far|^Building 10/.test(x)))return 'a';if(v.some(x=>/^School/.test(x)))return 'p';return 'g'}
 function colorOf(s){switch(S.colorBy){
  case 'metro':return C[s.metroBand]||C.n;
+ case 'future':return C[{g:'fb',a:'fp',r:'fg'}[metroBandOf(s.metroFut)]]||C.n;
  case 'park':{const m=s.parkMin;return m==null?C.n:m<=3?C.g:m<=6?C.a:C.r}
  case 'view':return C[viewScore(s)]||C.n;
  case 'stage':{const n=parseInt(s.stage);return ['#7b5ea7','#3b82c4','#1f9e5a','#e89f0c','#d7263d'][n]||C.n}
  case 'rating':{const r=+s.rating||0;return r?['', '#d7263d','#ef7d22','#e8c20c','#7cbf3a','#1f9e5a'][r]:C.n}
- case 'day':return ({1:'#0b5cad',2:'#c2410c',3:'#7c3aed',4:'#0f9d8a',5:'#c026d3'})[s.day]||C.n;
+ case 'day':return ({1:'#0b5cad',2:'#c2410c',3:'#7c3aed',4:'#0f9d8a'})[s.day]||C.n;
  case 'sun':{const w=winter(s);return w==null?C.n:w>=6?C.g:w>=3?C.a:C.r}}}
 function winter(s){if(typeof s.sunWinter==='number')return s.sunWinter;const m=/^\s*([\d.]+)/.exec(s.sunFront||'');return m?+m[1]:null}
 const STATUS=['To visit','Visited','Shortlisted','Dropped'];function stat(s){return s.dropped?'Dropped':(s.status&&s.status!=='Dropped'?s.status:(s.visited==='Yes'?'Visited':'To visit'))}
 function atFloor(s){const T=s.sunTable;const w=+s.streetW,o=s.oppFloors,f=s.myFloor;if(!Array.isArray(T)||!w||o===''||o==null||f===''||f==null)return null;const ang=Math.round(Math.atan(Math.max(0,(+o)*3.1-((+f)*3.1+1.5))/w)*180/Math.PI);return T[Math.min(60,ang)]}
-const LEG={metro:[['g','Μετρό ≤10 λεπτά με τα πόδια'],['a','10–15 λεπτά'],['r','πάνω από 15 λεπτά'],['n','άγνωστο']],park:[['g','Πάρκο ≤3 λεπτά'],['a','4–6 λεπτά'],['r','πιο μακριά'],['n','άγνωστο']],view:[['g','Ανοιχτός δρόμος ή πάρκο'],['p','Σχολείο'],['a','Κτίριο μακριά'],['r','Κτίριο κοντά'],['n','δεν ελέγχθηκε ακόμη']],
- stage:[['#7b5ea7','Πρώιμη ένδειξη'],['#3b82c4','1 Μόνο έγκριση'],['#1f9e5a','2 Εκδόθηκε άδεια'],['#e89f0c','3 Υπό κατασκευή'],['#d7263d','4 Σχεδόν έτοιμο']],rating:[['#1f9e5a','5'],['#7cbf3a','4'],['#e8c20c','3'],['#ef7d22','2'],['#d7263d','1'],['n','χωρίς βαθμολογία']],day:[['#0b5cad','Ημέρα 1'],['#c2410c','Ημέρα 2'],['#7c3aed','Ημέρα 3'],['#0f9d8a','Ημέρα 4'],['#c026d3','Ημέρα 5'],['n','εκτός προγράμματος']],sun:[['g','6 ώρες/ημέρα ή περισσότερο τον χειμώνα'],['a','3–6 ώρες'],['r','κάτω από 3 ώρες'],['n','δεν υπολογίστηκε']]};
-function legend(){$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>h('div',null,h('span',{class:'dot',style:'background:'+(C[k]||k)}),t)),h('div',{style:'margin-top:4px;color:var(--mute)'},h('span',{class:'st',text:'Ⓜ'}),' σταθμός ηλεκτρικού'),h('div',null,h('span',{class:'dot',style:'background:#c9ced3;opacity:.6'}),'απορρίφθηκε'))}
+const LEG={future:[['fb','Μελλοντικό μετρό ≤10 λεπτά'],['fp','10–15 λεπτά'],['fg','πάνω από 15 λεπτά'],['n','άγνωστο']],metro:[['g','Μετρό ≤10 λεπτά με τα πόδια'],['a','10–15 λεπτά'],['r','πάνω από 15 λεπτά'],['n','άγνωστο']],park:[['g','Πάρκο ≤3 λεπτά'],['a','4–6 λεπτά'],['r','πιο μακριά'],['n','άγνωστο']],view:[['g','Ανοιχτός δρόμος ή πάρκο'],['p','Σχολείο'],['a','Κτίριο μακριά'],['r','Κτίριο κοντά'],['n','δεν ελέγχθηκε ακόμη']],
+ stage:[['#7b5ea7','Πρώιμη ένδειξη'],['#3b82c4','1 Μόνο έγκριση'],['#1f9e5a','2 Εκδόθηκε άδεια'],['#e89f0c','3 Υπό κατασκευή'],['#d7263d','4 Σχεδόν έτοιμο']],rating:[['#1f9e5a','5'],['#7cbf3a','4'],['#e8c20c','3'],['#ef7d22','2'],['#d7263d','1'],['n','χωρίς βαθμολογία']],day:[['#0b5cad','Ημέρα 1'],['#c2410c','Ημέρα 2'],['#7c3aed','Ημέρα 3'],['#0f9d8a','Ημέρα 4'],['n','εκτός προγράμματος']],sun:[['g','6 ώρες/ημέρα ή περισσότερο τον χειμώνα'],['a','3–6 ώρες'],['r','κάτω από 3 ώρες'],['n','δεν υπολογίστηκε']]};
+function legend(){$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>h('div',null,h('span',{class:'dot',style:'background:'+(C[k]||k)}),t)),h('div',{style:'margin-top:4px;color:var(--mute)'},h('span',{class:'st',text:'Ⓜ'}),' σταθμός ηλεκτρικού'),h('div',{style:'color:var(--mute)'},h('span',{class:'st fut',text:'Ⓜ'}),' μελλοντικός σταθμός'),h('div',null,h('span',{class:'dot',style:'background:#c9ced3;opacity:.6'}),'απορρίφθηκε'))}
 
 
 // ---------- Greek display (stored values stay as in the spreadsheet)
@@ -229,7 +234,7 @@ const GP=[
  [/\(pin sits on the street: check side on site\)/g,'(η πινέζα πέφτει πάνω στον δρόμο: ελέγξτε την πλευρά επιτόπου)'],
  [/\(not on map; nearest street\)/g,'(δεν υπάρχει στον χάρτη· πλησιέστερος δρόμος)'],
  [/Google Maps pin for /g,'Πινέζα Google Maps για '],[/Google Maps pin/g,'Πινέζα Google Maps'],[/^your pin$/,'η δική σας πινέζα'],
- [/\(street only, approximate\)/g,'(μόνο ο δρόμος, κατά προσέγγιση)'],[/ — not yet confirmed by you/g,' — δεν το έχετε επιβεβαιώσει ακόμη'],
+ [/\(street only, approximate\)/g,'(μόνο ο δρόμος, κατά προσέγγιση)'],[/ — not yet confirmed by you/g,' — δεν το έχετε επιβεβαιώσει ακόμη'],[/ — confirmed$/,' — επιβεβαιωμένη'],[/ \(location unknown\)/g,' (άγνωστη θέση)'],[/\(Line 4, planned\)/g,'(Γραμμή 4, σχεδιάζεται)'],[/\(Line 4, under construction[^)]*\)/g,'(Γραμμή 4, υπό κατασκευή)'],[/\(planned\)/g,'(σχεδιάζεται)'],
  [/Same address as /g,'Ίδια διεύθυνση με '],[/: Google put plain /g,': το Google έβαλε το σκέτο '],[/ in Chalandri/g,' στο Χαλάνδρι'],
  [/\(OpenStreetMap building, Google agrees within (\d+) m\)/g,'(κτίριο OpenStreetMap, το Google συμφωνεί με απόκλιση έως $1 m)'],[/\(map view only\)/g,'(μόνο από την προβολή χάρτη)'],
  [/Placed by hand on this map/g,'Τοποθετήθηκε με το χέρι σε αυτόν τον χάρτη'],[/Google Maps link/g,'Από σύνδεσμο Google Maps'],[/Pasted coordinates/g,'Από επικολλημένες συντεταγμένες'],[/GPS on site/g,'GPS επιτόπου'],
@@ -326,6 +331,7 @@ new ResizeObserver(()=>{map.invalidateSize();draw()}).observe($('map'));
 new MutationObserver(()=>{draw()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 const STATIONS=[['Περισσός',38.03278,23.74472],['Πευκάκια',38.0372,23.75014],['Νέα Ιωνία',38.04153,23.755],['Ηράκλειο',38.0462,23.7661],['Ειρήνη',38.0432,23.7834],['Νερατζιώτισσα',38.04507,23.79316],['Άνω Πατήσια',38.02369,23.73598],['Ηράκλειο (Προαστιακός)',38.0569,23.7711],['Μεταμόρφωση (Προαστιακός)',38.06026,23.75634]];
+for(const[n,la,ln,w]of FUT)L.marker([la,ln],{icon:L.divIcon({className:'st fut',html:'Ⓜ',iconSize:[14,14]}),keyboard:false,interactive:false}).bindTooltip(n+' ('+w+')',{permanent:true,direction:'right',className:'lbl fut'}).addTo(map);
 for(const[n,la,ln]of STATIONS)L.marker([la,ln],{icon:L.divIcon({className:'st',html:'Ⓜ',iconSize:[14,14]}),keyboard:false,interactive:false}).bindTooltip(n,{permanent:true,direction:'right',className:'lbl'}).addTo(map);
 map.on('zoomend',()=>$('map').classList.toggle('z16',map.getZoom()>=16));
 
@@ -374,7 +380,7 @@ async function xOpen(buf){const zs=unzip(buf),get=n=>zs.find(e=>e.name===n);
  const entry=get(path);const doc=xparse(await ztext(entry));
  const rows=[...doc.getElementsByTagNameNS(XNS,'row')];let hdr=null;for(const r of rows){if([...r.getElementsByTagNameNS(XNS,'c')].some(c=>cellVal(c,SS)==='Site code')){hdr=r;break}}
  if(!hdr)throw new Error('δεν βρέθηκε η στήλη Site code');const cols={};
- for(const c of hdr.getElementsByTagNameNS(XNS,'c')){const v=String(cellVal(c,SS)??'').trim(),n=cref(c);for(const[k,hh]of Object.entries(XF))if(v.startsWith(hh))cols[k]=n;if(v==='Site code')cols.code=n;if(v==='Address')cols.address=n;if(v.startsWith('Photo folder'))cols.folder=n}
+ for(const c of hdr.getElementsByTagNameNS(XNS,'c')){const v=String(cellVal(c,SS)??'').trim(),n=cref(c);for(const[k,hh]of Object.entries(XF))if(v.startsWith(hh))cols[k]=n;if(v==='Site code')cols.code=n;if(v==='Metro (walk)')cols.metroX=n;if(/^Future metro/.test(v))cols.futX=n;if(v==='Address')cols.address=n;if(v.startsWith('Photo folder'))cols.folder=n}
  const hr=+hdr.getAttribute('r'),byCode=new Map();let last=hr,lastRow=null;
  for(const r of rows){const rn=+r.getAttribute('r');if(rn<=hr)continue;const cells={};for(const c of r.getElementsByTagNameNS(XNS,'c'))cells[cref(c)]=c;const code=cellVal(cells[cols.code],SS);if(code!=null&&String(code).trim()){const o={r,rn,cells};byCode.set(String(code).trim(),o);if(rn>last){last=rn;lastRow=o}}}
  return{zs,wbE,wb,entry,doc,SS,cols,byCode,last,lastRow,hdr}}
@@ -462,9 +468,11 @@ async function connect(){try{
   if(!(window.SITES||[]).length)throw new Error('δεν βρέθηκε το _map/sites.js μέσα στον φάκελο');
   await pullData(true);D.state='ok';statusUI();applyOV();refresh();if(S.sel)renderSite();tick()}
  catch(e){if(e.message!=='auth'){D.state='error';D.msg=e.message;statusUI()}}}
-async function scanRoot(){const ch=await children(D.root,'id,name,mimeType,modifiedTime');D.names=[];D.dirs={};
+async function scanRoot(){const ch=await children(D.root,'id,name,mimeType,modifiedTime');D.names=[];D.dirs={};const xls=[];
  for(const f of ch){if(f.mimeType===FOLDER){if(f.name==='_map')D.mapDir=f.id;else{D.names.push(f.name);D.dirs[f.name]=f.id}}
-  else if(f.name==='sites-data.json')D.data=f;else if(/\.xlsx$/i.test(f.name)&&!f.name.startsWith('~$'))(!D.xl||/permits/i.test(f.name))&&(D.xl=f)}
+  else if(f.name==='sites-data.json')D.data=f;else if(/\.xlsx$/i.test(f.name)&&!f.name.startsWith('~$'))xls.push(f)}
+ // several workbooks in the folder: use the most recently changed one
+ xls.sort((a,b)=>Date.parse(b.modifiedTime)-Date.parse(a.modifiedTime));D.xl=xls[0]||null;D.xlCount=xls.length;
  D.lock=!!(D.xl&&ch.some(f=>f.name==='~$'+D.xl.name));return ch}
 // ---------- your edits: sites-data.json in the Sites folder (the same file "Open map.html" uses on the PC)
 function payload(){return JSON.stringify({app:'apartment-sites-map',savedAt:new Date().toISOString(),sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen}},null,1)}
@@ -599,7 +607,7 @@ function xLinkOf(c,links,SS){if(!c)return null;const r=c.getAttribute('r');if(li
 async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=false;
  for(const name of ['Visit plan','New buildings','Early leads 2026']){const sh=await xSheet(W,name);if(!sh)continue;let cols=null,day=null;
   for(const r of sh.doc.getElementsByTagNameNS(XNS,'row')){const cells={};for(const c of r.getElementsByTagNameNS(XNS,'c'))cells[cref(c)]=c;
-   const first=cellVal(cells[1],W.SS);const dm=typeof first==='string'&&/^\s*(?:Day|Ημέρα)\s*(\d+)/i.exec(first);if(dm){day=+dm[1];continue}
+   const first=cellVal(cells[1],W.SS);const dm=typeof first==='string'&&/^\s*(?:Day|Ημέρα)\s*(\d+)/i.exec(first);if(dm){day=+dm[1];continue}if(typeof first==='string'&&/^\s*(Not visiting|Dropped|Δεν|Απορρ)/i.test(first)){day=null;continue}
    const vals=Object.entries(cells).map(([n,c])=>[+n,String(cellVal(c,W.SS)??'').trim()]);
    if(vals.some(([,v])=>v==='Site code')){cols={};for(const[n,v]of vals){if(v==='Site code')cols.code=n;if(v==='Stop')cols.stop=n;if(/^(Map|Google Maps)$/i.test(v))cols.map=n}continue}
    if(!cols||!cols.code)continue;const code=String(cellVal(cells[cols.code],W.SS)??'').trim();if(!S.sites.has(code))continue;
@@ -607,7 +615,10 @@ async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=fa
    if(cols.map&&!link.has(code)){const u=xLinkOf(cells[cols.map],sh.links,W.SS);if(u)link.set(code,u)}}}
  let n=0;for(const s of S.sites.values()){const p={};
   if(havePlan&&s.kind!=='custom'){const d=plan.get(s.code)||{day:null,stop:null};if((s.day??null)!==d.day)p.day=d.day;if((s.stop??null)!==d.stop)p.stop=d.stop}
-  const u=link.get(s.code);if(u&&u!==s.gmLink){p.gmLink=u;const q=parseLoc(u);if(q&&(s.lat==null||Math.hypot(q.la-s.lat,(q.ln-s.lng)*0.79)*111320>3)){p.lat=q.la;p.lng=q.ln;p.locSrc='Google Maps link in Excel';p.approx=false}}
+  const u=link.get(s.code);const row=W.byCode.get(s.code);
+  if(row){for(const[col,k]of [[W.cols.metroX,'metro'],[W.cols.futX,'metroFut']]){if(!col)continue;const v=cellVal(row.cells[col],W.SS);const t=v==null?null:String(v).trim()||null;if(t&&t!==s[k]){p[k]=t;if(k==='metro'){p.metroBand=metroBandOf(t)||s.metroBand;const m=mins(t);if(m!=null)p.metroMin=m}}}}
+  if(u&&havePlan&&plan.has(s.code)&&(s.approx||/not yet confirmed/.test(s.locSrc||''))&&!/unknown/i.test(p.metro||s.metro||'')){p.approx=false;p.locSrc=String(s.locSrc||'Google Maps pin').replace(/\s*\(street only, approximate\)/,'').replace(/\s*—\s*not yet confirmed by you/,'')+' — confirmed'}
+  if(u&&u!==s.gmLink){p.gmLink=u;const q=parseLoc(u);if(q&&(s.lat==null||Math.hypot(q.la-s.lat,(q.ln-s.lng)*0.79)*111320>3)){p.lat=q.la;p.lng=q.ln;p.locSrc='Google Maps link in Excel';p.approx=false}}
   if(Object.keys(p).length){save(s.code,p,true);n++}}
  return n>0}
 function visitText(s){return (Array.isArray(s.visits)?s.visits:[]).map(v=>{const a=new Date(v.start);return a.toLocaleDateString('el-GR',{day:'2-digit',month:'2-digit'})+' '+a.toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})+(v.end?'–'+new Date(v.end).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'}):'')}).join('; ')}
@@ -783,7 +794,7 @@ function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
   s.dropped?h('button',{class:'btn',type:'button',text:'Επαναφορά',disabled:ro,on:{click:()=>{save(s.code,{dropped:false,dropReason:null,status:'To visit'});refresh();renderSite()}}}):h('button',{class:'btn',type:'button',text:'Απόρριψη',disabled:ro,on:{click:()=>ask('Απόρριψη του '+s.code+'; Μένει στη βάση, γκριζαρισμένο και στο τέλος της λίστας. Μπορείτε να το επαναφέρετε όποτε θέλετε.','Απόρριψη',()=>{save(s.code,{dropped:true,status:'Dropped',dropReason:($('dropWhy').value||'').trim()||null,droppedAt:new Date().toISOString()});refresh();renderSite()},h('div',{class:'form',style:'margin-bottom:14px'},h('label',{class:'wide'},'Λόγος (προαιρετικά)',h('input',{id:'dropWhy',placeholder:'π.χ. βλέπει σε τοίχο, πολύ ακριβό'}))))}}),
   h('button',{class:'btn',type:'button',text:'Αντιγραφή ονόματος φακέλου',on:{click:()=>copy(s.folder||(s.code+' '+(s.address||'')),'Το όνομα του φακέλου αντιγράφηκε')}}));
  const metroBand=s.metroBand||'n';
- const facts=h('div',{class:'facts'},fact('Μετρό (με τα πόδια)',s.metro,metroBand),fact('Πλησιέστερο πάρκο / πλατεία',s.parkNear,bandMin(s.parkMin,3,6)),fact('Πλησιέστερο μεγάλο πάρκο (≥1 εκτάριο)',s.parkLarge,bandMin(s.largeParkMin,5,10)),fact('Πάρκα σε 5 λεπτά',s.parks5),fact('Ελεύθερος χώρος δίπλα',s.openNext),fact('Γωνιακό οικόπεδο',s.corner),fact('Γραμμές ηλεκτρικού (με τα πόδια)',s.railMin!=null?s.railMin+' λεπτά':(s.railM!=null?s.railM+' m':null),s.railMin!=null?(s.railMin<1?'r':s.railMin<2?'a':'g'):(s.railM==null?'n':s.railM<60?'r':s.railM<120?'a':'g')),fact('Πλησιέστερος κεντρικός δρόμος',s.busyRoad),fact('Στάθμευση (κατά την άδεια)',s.parking),fact('Όροφοι',s.storeys),fact('Προσανατολισμός πρόσοψης',s.facade),fact('Ήλιος, πλευρά δρόμου, χειμώνας (ώρες/ημέρα)',winter(s),winter(s)==null?'n':winter(s)>=6?'g':winter(s)>=3?'a':'r'),fact('Ήλιος, πλευρά δρόμου, καλοκαίρι (ώρες/ημέρα)',s.sunSummer,s.sunSummer==null?'n':s.sunSummer>=8?'g':s.sunSummer>=5?'a':'r'));
+ const facts=h('div',{class:'facts'},fact('Μετρό (με τα πόδια)',s.metro,metroBand),s.metroFut?fact('Μελλοντικό μετρό (με τα πόδια)',s.metroFut,{g:'fb',a:'fp',r:'fg'}[metroBandOf(s.metroFut)]):null,fact('Πλησιέστερο πάρκο / πλατεία',s.parkNear,bandMin(s.parkMin,3,6)),fact('Πλησιέστερο μεγάλο πάρκο (≥1 εκτάριο)',s.parkLarge,bandMin(s.largeParkMin,5,10)),fact('Πάρκα σε 5 λεπτά',s.parks5),fact('Ελεύθερος χώρος δίπλα',s.openNext),fact('Γωνιακό οικόπεδο',s.corner),fact('Γραμμές ηλεκτρικού (με τα πόδια)',s.railMin!=null?s.railMin+' λεπτά':(s.railM!=null?s.railM+' m':null),s.railMin!=null?(s.railMin<1?'r':s.railMin<2?'a':'g'):(s.railM==null?'n':s.railM<60?'r':s.railM<120?'a':'g')),fact('Πλησιέστερος κεντρικός δρόμος',s.busyRoad),fact('Στάθμευση (κατά την άδεια)',s.parking),fact('Όροφοι',s.storeys),fact('Προσανατολισμός πρόσοψης',s.facade),fact('Ήλιος, πλευρά δρόμου, χειμώνας (ώρες/ημέρα)',winter(s),winter(s)==null?'n':winter(s)>=6?'g':winter(s)>=3?'a':'r'),fact('Ήλιος, πλευρά δρόμου, καλοκαίρι (ώρες/ημέρα)',s.sunSummer,s.sunSummer==null?'n':s.sunSummer>=8?'g':s.sunSummer>=5?'a':'r'));
  // form
  const sel=(f)=>h('label',null,LBL[f],h('select',{id:'f-'+f,'data-f':f,disabled:ro,on:{change:e=>save(s.code,{[f]:e.target.value||null})}},h('option',{value:'',text:'—'}),...OPTS[f].map(o=>h('option',{value:o,text:gr(o),selected:s[f]===o}))));
  const stars=h('div',{class:'stars',id:'f-rating'},...[1,2,3,4,5].map(n=>h('button',{type:'button',class:(+s.rating||0)>=n?'on':'',text:n,'aria-label':'Βαθμός '+n,disabled:ro,on:{click:()=>save(s.code,{rating:(+s.rating===n)?null:n})}})));
@@ -857,7 +868,7 @@ function renderFilters(soft){const pb=$('pbody');const top=pb.scrollTop;const al
   h('fieldset',null,h('legend',{text:'Γρήγορες επιλογές'}),h('div',{class:'chips'},toggle('park3','Πάρκο ≤3 λεπτά με τα πόδια'),toggle('quiet','Όχι δίπλα σε γραμμές τρένου (≥60 m)'),toggle('sun6','Χειμωνιάτικος ήλιος ≥6 ώρες/ημέρα (πλευρά δρόμου)'),toggle('hideDropped','Απόκρυψη απορριφθέντων'))),
   h('fieldset',null,h('legend',{text:'Θέα από το διαμέρισμα (δικός σας έλεγχος επιτόπου)'}),chipset('view',[['g','Ανοιχτός δρόμος / πάρκο'],['p','Σχολείο'],['a','Κτίριο μακριά'],['r','Κτίριο κοντά'],['n','Δεν ελέγχθηκε ακόμη']])),
   h('fieldset',null,h('legend',{text:'Μετρό (με τα πόδια)'}),chipset('metro',[['g','≤10 λεπτά'],['a','10–15 λεπτά'],['r','πάνω από 15 λεπτά'],['n','Άγνωστο']])),
-  h('fieldset',null,h('legend',{text:'Ημέρα επίσκεψης'}),chipset('day',[['1','Ημέρα 1'],['2','Ημέρα 2'],['3','Ημέρα 3'],['4','Ημέρα 4'],['5','Ημέρα 5'],['none','Εκτός προγράμματος']])),
+  h('fieldset',null,h('legend',{text:'Ημέρα επίσκεψης'}),chipset('day',[['1','Ημέρα 1'],['2','Ημέρα 2'],['3','Ημέρα 3'],['4','Ημέρα 4'],['none','Εκτός προγράμματος']])),
   h('fieldset',null,h('legend',{text:'Στάδιο κατασκευής'}),chipset('stage',[['0','Πρώιμη ένδειξη'],['1','Μόνο έγκριση'],['2','Εκδόθηκε άδεια'],['3','Υπό κατασκευή'],['4','Σχεδόν έτοιμο']])),
   h('fieldset',null,h('legend',{text:'Ταιριάζει στο φίλτρο σας (4+ όροφοι, όχι μεζονέτα)'}),chipset('fit',[['Yes','Ναι'],['Check','Προς έλεγχο'],['No','Όχι'],['Early','Πρώιμη ένδειξη']])),
   h('fieldset',null,h('legend',{text:'Κατάσταση'}),chipset('status',STATUS.map(x=>[x,gr(x)]))),
