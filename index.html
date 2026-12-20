@@ -92,7 +92,10 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--soft);font-size:13px;font-weight:600}
 .chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
-#legend{position:absolute;left:10px;bottom:10px;z-index:500;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;max-width:220px}
+#lowLeft{position:absolute;left:10px;bottom:10px;z-index:500;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100% - 20px)}
+#legend{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;max-width:240px}
+#lowLeft #colorBy{max-width:100%;font-weight:700;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.25);background:var(--bg)}
+#one{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}#one .dot{margin:0}
 #legend div{display:flex;align-items:center;gap:4px;white-space:nowrap}
 #mapbtns{position:absolute;right:10px;top:10px;z-index:500;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #mapbtns button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px}
@@ -122,8 +125,8 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
  .grab{display:block;width:100%;height:22px;border:0;background:none;position:relative}
  .grab::after{content:"";position:absolute;left:50%;top:8px;width:44px;height:5px;border-radius:3px;background:var(--line);transform:translateX(-50%)}
  #map{margin-bottom:0}
- #legend{bottom:calc(46vh + 10px)}
- header h1{font-size:17px}#status{width:100%;margin-left:0}
+ #lowLeft{bottom:calc(46vh + 10px)}
+ header h1{font-size:17px}
 }
 @media(prefers-reduced-motion:reduce){#panel{transition:none}}
 </style>
@@ -132,8 +135,11 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 <div id="app">
 <header>
  <h1>Εργοτάξια διαμερισμάτων</h1>
- <span id="count">Φόρτωση…</span>
  <input id="q" type="search" placeholder="Αναζήτηση: κωδικός, οδός, μηχανικός, λέξη-κλειδί…" aria-label="Αναζήτηση εργοταξίων">
+ <span id="status"></span>
+</header>
+<div id="map"><canvas id="base"></canvas>
+ <div id="lowLeft">
  <select id="colorBy" aria-label="Χρωματισμός πινεζών">
   <option value="metro">Χρώμα: απόσταση από μετρό</option>
   <option value="park">Χρώμα: πλησιέστερο πάρκο</option>
@@ -143,10 +149,8 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
   <option value="day">Χρώμα: ημέρα επίσκεψης</option>
   <option value="sun">Χρώμα: χειμωνιάτικος ήλιος (πλευρά δρόμου)</option>
  </select>
- <span id="status"></span>
-</header>
-<div id="map"><canvas id="base"></canvas>
  <div id="legend"></div>
+ </div>
  <div id="mapbtns"><button id="showP" type="button" title="Άνοιγμα πάνελ">« Πάνελ</button><button id="addBtn" type="button">+ Νέο εργοτάξιο</button><button id="fitBtn" type="button">Εμφάνιση όλων</button><select id="baseSel" aria-label="Υπόβαθρο χάρτη" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px;padding:0 6px"><option value="offline">Χάρτης: χωρίς internet</option><option value="streets">Χάρτης: δρόμοι online</option><option value="sat">Χάρτης: δορυφόρος</option></select><button id="bldBtn" type="button" aria-pressed="true">Κτίρια: ναι</button></div>
  <div id="mode"><span id="modeTxt"></span><input id="modePaste" type="search" enterkeyhint="search" placeholder="Διεύθυνση ή συντεταγμένες από Google Maps"><button id="modeGo" type="button">🔍 Αναζήτηση</button><button id="modeGM" type="button" title="Ανοίγει το Google Maps στο ίδιο σημείο">Google Maps ↗</button><button id="modeGPS" type="button" title="Η θέση όπου βρίσκεστε τώρα (GPS)">📍 Είμαι εδώ</button><button id="modeX" type="button">Άκυρο</button><div id="modeRes" style="flex-basis:100%;display:none;flex-direction:column;gap:4px"></div></div>
 </div>
@@ -334,7 +338,7 @@ function upsertMarker(s){let m=markers.get(s.code);
  else{m.setLatLng([s.lat,s.lng]);m.setStyle(st)}
  if(sel)m.bringToFront();else if(dr)m.bringToBack();
  const t=m.getTooltip();if(t)t.getElement()?.style.setProperty('opacity',on?(dr?0.45:1):0.25)}
-function refresh(){for(const s of S.sites.values())upsertMarker(s);const v=visible().length;const all=[...S.sites.values()],nd=all.filter(s=>s.dropped).length;$('count').textContent=v+' από '+all.length+' εργοτάξια'+(nd?' · '+nd+' απορρίφθηκαν':'');legend();if(S.tab==='list')renderList();if(S.tab==='filters')renderFilters(true)}
+function refresh(){for(const s of S.sites.values())upsertMarker(s);legend();if(S.tab==='list')renderList();if(S.tab==='filters')renderFilters(true)}
 
 // ---------- Excel sync: the .xlsx inside the Sites folder <-> this map (two-way, Apartments tab)
 const XNS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -485,7 +489,7 @@ async function purgeDeleted(){for(const[c,o]of Object.entries(OV)){if(!(o&&o.__d
 // ---------- sync loop
 function soon(ms){clearTimeout(soon.t);soon.t=setTimeout(tick,ms)}
 async function tick(){if(D.state!=='ok')return;if(D.busy){D.again=true;return}D.busy=true;
- try{await scanRoot();await pullData();await purgeDeleted();await ensureNewFolders();await ckScan().catch(e=>console.warn(e));await xSync();await pushData();D.msg='';pump()}
+ try{await scanRoot();await pullData();await purgeDeleted();await ensureNewFolders();await ckScan().catch(e=>console.warn(e));await xSync();await pushData();D.msg='';D.okAt=new Date();pump()}
  catch(e){if(e.message!=='auth'){D.msg=/Failed to fetch|NetworkError/i.test(e.message)?'χωρίς σύνδεση: οι αλλαγές κρατιούνται εδώ':e.message}}
  finally{D.busy=false;statusUI();if(D.again){D.again=false;soon(400)}}}
 setInterval(()=>{if(document.visibilityState==='visible')tick()},20000);
@@ -509,8 +513,20 @@ async function pickDup(code){const ds=D.names.filter(n=>n===code||n.startsWith(c
   if(any){D.names=[n,...D.names.filter(x=>x!==n)];return}}}
 async function ensureNewFolders(){for(const s of S.sites.values())if(s.kind==='custom'&&!dirOf(s)){await ensureDir(s);try{await ensureChecklist(s,false)}catch(e){}}}
 // ---------- status line
-function setStatus(t){const el=$('stTxt');if(el)el.textContent=t}
-function folderUI(){const st=$('status');st.replaceChildren(h('span',{id:'stTxt'}),' ',h('span',{id:'brBox'}),' ',h('span',{id:'xst'}),' ',h('span',{id:'qst',style:'font-weight:700'}));statusUI()}
+function setStatus(t){const el=$('stTxt');if(el)el.textContent=t;oneUI()}
+function folderUI(){const st=$('status');st.replaceChildren(h('span',{id:'stTxt',hidden:true}),h('span',{id:'xst',hidden:true}),h('span',{id:'qst',hidden:true}),h('span',{id:'brBox'}),h('span',{id:'one',role:'status'}));statusUI()}
+// One status, top right: green = everything is saved in Drive and Excel (time of the last check); amber = saving or waiting; red = a problem
+function oneUI(){const el=$('one');if(!el)return;if(D.state!=='ok'){el.replaceChildren();return}
+ const xn=Object.values(X.pend).reduce((a,p)=>a+Object.keys(p).length,0)+Object.keys(X.del).length;let c='g',t;
+ if(D.msg&&/σύνδεση/.test(D.msg)){c='a';t='Χωρίς σύνδεση: οι αλλαγές κρατιούνται εδώ'}
+ else if(D.msg){c='r';t='Drive: '+D.msg}
+ else if(X.err){c='r';t='Excel: '+X.err}
+ else if(X.open&&xn){c='a';t='Το Excel είναι ανοιχτό: '+xn+' αλλαγ'+(xn===1?'ή περιμένει':'ές περιμένουν')}
+ else if(UQ.n){c='a';t='Ανεβαίνουν '+UQ.n+' αρχεί'+(UQ.n===1?'ο':'α')}
+ else if(LOCALDIRTY||xn){c='a';t='Αποθήκευση…'}
+ else t='Ενημερωμένο '+(D.okAt||new Date()).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'});
+ el.title=[$('stTxt')&&$('stTxt').textContent,$('xst')&&$('xst').textContent,'Drive: '+(D.rootName||'')].filter(Boolean).join(' · ');
+ el.replaceChildren(h('span',{class:'dot',style:'background:'+C[c]}),t)}
 function statusUI(){const b=$('brBox');if(!b)return;b.replaceChildren();const chip=(t,fn,warn)=>h('button',{class:'chip',type:'button',style:warn?'background:var(--amber);border-color:var(--amber);color:#111':'',text:t,on:{click:fn}});
  if(D.state==='config')b.append(h('span',{text:'Λείπει το Client ID στο config.js.'}));
  else if(D.state==='signin')b.append(chip('Σύνδεση με Google Drive',async()=>{if(await signIn(false))connect()},true),' ',h('span',{class:'sub',text:'(μέχρι τότε οι αλλαγές κρατιούνται σε αυτή τη συσκευή)'}));
@@ -518,8 +534,7 @@ function statusUI(){const b=$('brBox');if(!b)return;b.replaceChildren();const ch
  else if(D.state==='pick'){const inp=h('input',{type:'text',placeholder:'σύνδεσμος του φακέλου Sites από το Drive',style:'min-width:240px;min-height:32px;border-radius:6px;border:1px solid var(--line);padding:0 8px;background:var(--bg);color:var(--ink)'});
   b.append((D.cands&&D.cands.length>1?'Βρέθηκαν '+D.cands.length+' φάκελοι με τα εργοτάξια. ':'Δεν βρέθηκε ο φάκελος με τα εργοτάξια (αυτός που έχει μέσα τον _map). ')+'Επικολλήστε τον σύνδεσμό του από το Drive: ',inp,' ',chip('OK',()=>{const m=/folders\/([\w-]+)|id=([\w-]+)|^([\w-]{20,})$/.exec(inp.value.trim());if(m){D.root=m[1]||m[2]||m[3];connect()}else toast('Δεν είναι σύνδεσμος φακέλου')},true))}
  else if(D.state==='error')b.append(h('span',{style:'color:var(--red,#d7263d);font-weight:700',text:'Drive: '+D.msg+' '}),chip('Ξανά',connect),' ',chip('Άλλος φάκελος',()=>{D.root='';localStorage.removeItem('aptmap-root-id');connect()}));
- else if(D.state==='ok'){b.append(h('a',{href:folderUrl(D.root),target:'_blank',rel:'noopener',text:'Drive: '+D.rootName}),' ',chip('Ταξινόμηση φωτογραφιών',openSorter));if(D.msg)b.append(h('span',{class:'sub',text:' '+D.msg}))}
- xUI()}
+ xUI();oneUI()}
 // ---------- Excel (Apartments tab) <-> your edits, as the .xlsx file in the Sites folder
 async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
  const ft=Date.parse(D.xl.modifiedTime),firstRead=X.mtime===-1;X.name=D.xl.name;
@@ -582,7 +597,7 @@ function xUI(){const el=$('xst');if(!el)return;if(D.state!=='ok'){el.textContent
  else if(X.open&&n){txt='Το Excel είναι ανοιχτό στον υπολογιστή: '+n+' αλλαγ'+(n===1?'ή':'ές')+' θα γραφτ'+(n===1?'εί':'ούν')+' μόλις κλείσει';warn=true}
  else if(n)txt='Excel: αποθήκευση…';
  else txt='Excel ✓'+(X.last?' ('+X.last.toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})+')':'');
- el.textContent=txt;el.title=X.name||'';el.style.color=warn?'var(--red,#d7263d)':'';el.style.fontWeight=warn?'700':''}
+ el.textContent=txt;el.title=X.name||'';el.style.color=warn?'var(--red,#d7263d)':'';el.style.fontWeight=warn?'700':'';oneUI()}
 function xMark(code,patch){if(!XK.some(k=>k in patch)&&!('visits' in patch))return;X.dirty=true;const s=S.sites.get(code);if(!s)return;if(!XK.some(k=>k in patch))return;const P=X.pend[code]||(X.pend[code]={});for(const k of XK)if(k in patch||(k==='status'&&'dropped' in patch))P[k]={v:mapVal(s,k),t:Date.now()}}
 function applyX(code,patch){const p={...patch};if('status' in p){p.status=p.status||'To visit';p.dropped=p.status==='Dropped'}save(code,p,true)}
 // Area of a new pin: postal code in the address wins; otherwise the 5 nearest sites vote; far from every site = another area
@@ -680,7 +695,7 @@ async function xPutSheet(W,name,xml){const get=n=>W.zs.find(e=>e.name===n);const
 const UQ={db:null,busy:false,n:0};
 function qdb(){return UQ.db||(UQ.db=new Promise((ok,no)=>{const r=indexedDB.open('aptmap-uploads',1);r.onupgradeneeded=()=>r.result.createObjectStore('up',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
 async function qop(mode,fn){const db=await qdb();return new Promise((ok,no)=>{const tx=db.transaction('up',mode);const st=tx.objectStore('up');let out;const r=fn(st);if(r)r.onsuccess=()=>{out=r.result};tx.oncomplete=()=>ok(out);tx.onerror=()=>no(tx.error)})}
-function qUI(){const el=$('qst');if(el)el.textContent=UQ.n?'📷 '+UQ.n+' '+(UQ.n===1?'αρχείο περιμένει':'αρχεία περιμένουν')+' να ανέβ'+(UQ.n===1?'ει':'ουν')+' στο Drive':''}
+function qUI(){const el=$('qst');if(el)el.textContent=UQ.n?'📷 '+UQ.n+' '+(UQ.n===1?'αρχείο περιμένει':'αρχεία περιμένουν')+' να ανέβ'+(UQ.n===1?'ει':'ουν')+' στο Drive':'';oneUI()}
 const stamp=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+String(d.getSeconds()).padStart(2,'0');
 async function upload(code,list,kind,cam){if(!list.length)return;let k=0;
  for(const f of list){const ext=((f.name||'').match(/\.[a-z0-9]+$/i)||[(/pdf/.test(f.type)?'.pdf':'.jpg')])[0];
@@ -804,7 +819,7 @@ function copy(t,m){navigator.clipboard?.writeText(t).then(()=>toast(m),()=>toast
 const COLS=[['code','Κωδικός'],['address','Διεύθυνση'],['day','Ημέρα'],['metroMin','Μετρό λεπτά'],['parkMin','Πάρκο λεπτά'],['view','Θέα'],['rating','Βαθμός'],['qPrice','Τιμή'],['status','Κατάσταση']];
 function renderList(){const pb=$('pbody');const rows=visible().sort((a,b)=>{const k=S.sort;const kv=o=>k==='view'?viewScore(o):k==='qPrice'?(nums(o.qPrice,true).filter(n=>n>=10000)[0]??null):o[k];let x=kv(a),y=kv(b);if(x==null)return 1;if(y==null)return -1;return typeof x==='number'?x-y:String(x).localeCompare(String(y))}).sort((a,b)=>(!!a.dropped)-(!!b.dropped));
  const t=h('table',{class:'stack',id:'list'},h('thead',null,h('tr',null,...COLS.map(([k,l])=>h('th',{text:l+(S.sort===k?' ↓':''),on:{click:()=>{S.sort=k;renderList()}}})))),h('tbody',null,...rows.map(s=>h('tr',{style:s.dropped?'opacity:.45':'',title:s.dropped?'Απορρίφθηκε':'',on:{click:()=>select(s.code)}},h('td',null,h('span',{class:'dot',style:'background:'+colorOf(s)}),s.code),h('td',{text:s.address||''}),h('td',{text:s.day?s.day+'/'+s.stop:'—'}),h('td',{text:s.metroMin??'—'}),h('td',{text:s.parkMin??'—'}),h('td',{text:({g:'ανοιχτή',p:'σχολείο',a:'κτίριο μακριά',r:'κτίριο κοντά'})[viewScore(s)]||'—'}),h('td',{text:s.rating||'—'}),h('td',{text:s.qPrice||'—'}),h('td',{text:gr(stat(s))})))));
- pb.replaceChildren(h('div',{class:'btns'},h('button',{class:'btn',type:'button',text:'Αντιγραφή ως πίνακας (επικόλληση στο Excel)',on:{click:()=>copy(tsv(rows),'Αντιγράφηκαν '+rows.length+' γραμμές')}}),h('span',{class:'sub',style:'align-self:center',text:rows.length+' εργοτάξια ταιριάζουν'})),t)}
+ pb.replaceChildren(h('p',{class:'sub',text:rows.length+' εργοτάξια ταιριάζουν'}),t)}
 function tsv(rows){const K=['code','address','area','tk','day','stop','lat','lng','metro','parkNear','parkLarge','openNext','railM','busyRoad','stage','storeys','engineer','facade','backFacade','sunWinter','sunSummer','front','streetW','oppFloors','myFloor','facing','noise','sun','status','rating','dropReason','tags','qFloors','qSurface','qPrice','qVisit','contacts','notes','folder'];const c=v=>String(Array.isArray(v)?v.join(', '):v??'').replace(/[\t\n\r]+/g,' ');return [K.join('\t'),...rows.map(s=>K.map(k=>c(s[k])).join('\t'))].join('\n')}
 if(0)addEventListener('claude:export',e=>e.detail.setRows('#list',visible().map(s=>({Code:s.code,Address:s.address||'',Day:s.day?s.day+'/'+s.stop:'',Metro:s.metro||'',Park:s.parkNear||'','Street façade faces':s.front||'',Rating:s.rating||'',Status:stat(s)+(s.dropped&&s.dropReason?' ('+s.dropReason+')':''),Keywords:tagsOf(s).join(', '),Notes:s.notes||'','Street View':s.lat!=null?sv(s):''}))));
 
@@ -813,7 +828,6 @@ function chipset(key,opts){return h('div',{class:'chips'},...opts.map(([v,l])=>h
 function toggle(key,l){return h('button',{type:'button',class:'chip','aria-pressed':!!S.f[key],text:l,on:{click:()=>{S.f[key]=!S.f[key];refresh();renderFilters()}}})}
 function renderFilters(soft){const pb=$('pbody');const top=pb.scrollTop;const all=new Set();for(const x of S.sites.values())tagsOf(x).forEach(t=>all.add(t));
  pb.replaceChildren(h('div',{class:'flt'},
-  h('p',{class:'sub',text:'Οι πινέζες που δεν ταιριάζουν ξεθωριάζουν. Αν δεν επιλέξετε τίποτα σε μια ομάδα, μετράνε όλες οι τιμές της.'}),
   h('fieldset',null,h('legend',{text:'Γρήγορες επιλογές'}),h('div',{class:'chips'},toggle('park3','Πάρκο ≤3 λεπτά με τα πόδια'),toggle('quiet','Όχι δίπλα σε γραμμές τρένου (≥60 m)'),toggle('sun6','Χειμωνιάτικος ήλιος ≥6 ώρες/ημέρα (πλευρά δρόμου)'),toggle('hideDropped','Απόκρυψη απορριφθέντων'))),
   h('fieldset',null,h('legend',{text:'Θέα από το διαμέρισμα (δικός σας έλεγχος επιτόπου)'}),chipset('view',[['g','Ανοιχτός δρόμος / πάρκο'],['p','Σχολείο'],['a','Κτίριο μακριά'],['r','Κτίριο κοντά'],['n','Δεν ελέγχθηκε ακόμη']])),
   h('fieldset',null,h('legend',{text:'Μετρό (με τα πόδια)'}),chipset('metro',[['g','≤10 λεπτά'],['a','10–15 λεπτά'],['r','πάνω από 15 λεπτά'],['n','Άγνωστο']])),
@@ -835,7 +849,7 @@ function setPanel(show){$('app').classList.toggle('nopanel',!show);try{localStor
 $('hideP').addEventListener('click',()=>setPanel(false));$('showP').addEventListener('click',()=>setPanel(true));
 try{if(localStorage.getItem('aptmap-nopanel')==='1')setPanel(false)}catch(e){}
 // clicks on the buttons that float over the map must not count as a tap on the map
-for(const id of ['mapbtns','mode'])if($(id)){L.DomEvent.disableClickPropagation($(id));L.DomEvent.disableScrollPropagation($(id))}
+for(const id of ['mapbtns','mode','lowLeft'])if($(id)){L.DomEvent.disableClickPropagation($(id));L.DomEvent.disableScrollPropagation($(id))}
 // Read a position from a Google Maps link or plain coordinates
 function parseLoc(t){t=(t||'').trim();if(!t)return null;try{t=decodeURIComponent(t)}catch(e){}
  const N='(-?\\d{1,3}\\.\\d+)';const pats=[new RegExp('!3d'+N+'!4d'+N),new RegExp('@'+N+','+N),new RegExp('[?&](?:q|query|ll|destination|center|daddr|sll)=(?:loc:)?'+N+'\\s*,\\s*'+N),new RegExp('^'+N+'\\s*[,; ]\\s*'+N+'$'),new RegExp(N+'\\s*,\\s*'+N)];
