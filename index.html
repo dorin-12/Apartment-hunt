@@ -201,13 +201,13 @@ function colorOf(s){switch(S.colorBy){
  case 'view':return C[viewScore(s)]||C.n;
  case 'stage':{const n=parseInt(s.stage);return ['#7b5ea7','#3b82c4','#1f9e5a','#e89f0c','#d7263d'][n]||C.n}
  case 'rating':{const r=+s.rating||0;return r?['', '#d7263d','#ef7d22','#e8c20c','#7cbf3a','#1f9e5a'][r]:C.n}
- case 'day':return ({1:'#0b5cad',2:'#c2410c',3:'#7c3aed',4:'#0f9d8a',5:'#c026d3'})[s.day]||C.n;
+ case 'day':return ({1:'#0b5cad',2:'#c2410c',3:'#7c3aed',4:'#0f9d8a'})[s.day]||C.n;
  case 'sun':{const w=winter(s);return w==null?C.n:w>=6?C.g:w>=3?C.a:C.r}}}
 function winter(s){if(typeof s.sunWinter==='number')return s.sunWinter;const m=/^\s*([\d.]+)/.exec(s.sunFront||'');return m?+m[1]:null}
 const STATUS=['To visit','Visited','Shortlisted','Dropped'];function stat(s){return s.dropped?'Dropped':(s.status&&s.status!=='Dropped'?s.status:(s.visited==='Yes'?'Visited':'To visit'))}
 function atFloor(s){const T=s.sunTable;const w=+s.streetW,o=s.oppFloors,f=s.myFloor;if(!Array.isArray(T)||!w||o===''||o==null||f===''||f==null)return null;const ang=Math.round(Math.atan(Math.max(0,(+o)*3.1-((+f)*3.1+1.5))/w)*180/Math.PI);return T[Math.min(60,ang)]}
 const LEG={future:[['fb','Μελλοντικό μετρό ≤10 λεπτά'],['fp','10–15 λεπτά'],['fg','πάνω από 15 λεπτά'],['n','άγνωστο']],metro:[['g','Μετρό ≤10 λεπτά με τα πόδια'],['a','10–15 λεπτά'],['r','πάνω από 15 λεπτά'],['n','άγνωστο']],park:[['g','Πάρκο ≤3 λεπτά'],['a','4–6 λεπτά'],['r','πιο μακριά'],['n','άγνωστο']],view:[['g','Ανοιχτός δρόμος ή πάρκο'],['p','Σχολείο'],['a','Κτίριο μακριά'],['r','Κτίριο κοντά'],['n','δεν ελέγχθηκε ακόμη']],
- stage:[['#7b5ea7','Πρώιμη ένδειξη'],['#3b82c4','1 Μόνο έγκριση'],['#1f9e5a','2 Εκδόθηκε άδεια'],['#e89f0c','3 Υπό κατασκευή'],['#d7263d','4 Σχεδόν έτοιμο']],rating:[['#1f9e5a','5'],['#7cbf3a','4'],['#e8c20c','3'],['#ef7d22','2'],['#d7263d','1'],['n','χωρίς βαθμολογία']],day:[['#0b5cad','Ημέρα 1'],['#c2410c','Ημέρα 2'],['#7c3aed','Ημέρα 3'],['#0f9d8a','Ημέρα 4'],['#c026d3','Ημέρα 5'],['n','εκτός προγράμματος']],sun:[['g','6 ώρες/ημέρα ή περισσότερο τον χειμώνα'],['a','3–6 ώρες'],['r','κάτω από 3 ώρες'],['n','δεν υπολογίστηκε']]};
+ stage:[['#7b5ea7','Πρώιμη ένδειξη'],['#3b82c4','1 Μόνο έγκριση'],['#1f9e5a','2 Εκδόθηκε άδεια'],['#e89f0c','3 Υπό κατασκευή'],['#d7263d','4 Σχεδόν έτοιμο']],rating:[['#1f9e5a','5'],['#7cbf3a','4'],['#e8c20c','3'],['#ef7d22','2'],['#d7263d','1'],['n','χωρίς βαθμολογία']],day:[['#0b5cad','Ημέρα 1'],['#c2410c','Ημέρα 2'],['#7c3aed','Ημέρα 3'],['#0f9d8a','Ημέρα 4'],['n','εκτός προγράμματος']],sun:[['g','6 ώρες/ημέρα ή περισσότερο τον χειμώνα'],['a','3–6 ώρες'],['r','κάτω από 3 ώρες'],['n','δεν υπολογίστηκε']]};
 function legend(){$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>h('div',null,h('span',{class:'dot',style:'background:'+(C[k]||k)}),t)),h('div',{style:'margin-top:4px;color:var(--mute)'},h('span',{class:'st',text:'Ⓜ'}),' σταθμός ηλεκτρικού'),h('div',{style:'color:var(--mute)'},h('span',{class:'st fut',text:'Ⓜ'}),' μελλοντικός σταθμός'),h('div',null,h('span',{class:'dot',style:'background:#c9ced3;opacity:.6'}),'απορρίφθηκε'))}
 
 
@@ -868,7 +868,7 @@ function renderFilters(soft){const pb=$('pbody');const top=pb.scrollTop;const al
   h('fieldset',null,h('legend',{text:'Γρήγορες επιλογές'}),h('div',{class:'chips'},toggle('park3','Πάρκο ≤3 λεπτά με τα πόδια'),toggle('quiet','Όχι δίπλα σε γραμμές τρένου (≥60 m)'),toggle('sun6','Χειμωνιάτικος ήλιος ≥6 ώρες/ημέρα (πλευρά δρόμου)'),toggle('hideDropped','Απόκρυψη απορριφθέντων'))),
   h('fieldset',null,h('legend',{text:'Θέα από το διαμέρισμα (δικός σας έλεγχος επιτόπου)'}),chipset('view',[['g','Ανοιχτός δρόμος / πάρκο'],['p','Σχολείο'],['a','Κτίριο μακριά'],['r','Κτίριο κοντά'],['n','Δεν ελέγχθηκε ακόμη']])),
   h('fieldset',null,h('legend',{text:'Μετρό (με τα πόδια)'}),chipset('metro',[['g','≤10 λεπτά'],['a','10–15 λεπτά'],['r','πάνω από 15 λεπτά'],['n','Άγνωστο']])),
-  h('fieldset',null,h('legend',{text:'Ημέρα επίσκεψης'}),chipset('day',[['1','Ημέρα 1'],['2','Ημέρα 2'],['3','Ημέρα 3'],['4','Ημέρα 4'],['5','Ημέρα 5'],['none','Εκτός προγράμματος']])),
+  h('fieldset',null,h('legend',{text:'Ημέρα επίσκεψης'}),chipset('day',[['1','Ημέρα 1'],['2','Ημέρα 2'],['3','Ημέρα 3'],['4','Ημέρα 4'],['none','Εκτός προγράμματος']])),
   h('fieldset',null,h('legend',{text:'Στάδιο κατασκευής'}),chipset('stage',[['0','Πρώιμη ένδειξη'],['1','Μόνο έγκριση'],['2','Εκδόθηκε άδεια'],['3','Υπό κατασκευή'],['4','Σχεδόν έτοιμο']])),
   h('fieldset',null,h('legend',{text:'Ταιριάζει στο φίλτρο σας (4+ όροφοι, όχι μεζονέτα)'}),chipset('fit',[['Yes','Ναι'],['Check','Προς έλεγχο'],['No','Όχι'],['Early','Πρώιμη ένδειξη']])),
   h('fieldset',null,h('legend',{text:'Κατάσταση'}),chipset('status',STATUS.map(x=>[x,gr(x)]))),
