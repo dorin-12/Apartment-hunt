@@ -261,7 +261,7 @@ function steps(v){if(!v)return v;return [...String(v)].map(ch=>STEP[ch]||ch).joi
 function gr(v){if(v==null)return v;v=String(v);if(GX[v])return GX[v];for(const[re,to]of GP)v=v.replace(re,to);return v}
 // ---------- filters
 function tagsOf(s){return Array.isArray(s.tags)?s.tags:[]}
-function hay(s){return [gr(s.stage),gr(s.area),s.code,s.address,s.area,s.tk,s.engineer,s.notes,s.contacts,s.phone,s.qFloors,s.qSurface,s.qPrice,s.qVisit,...tagsOf(s),...(s.permits||[]).map(p=>[p.desc,p.engineer,p.locality].join(' '))].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function hay(s){return [gr(s.stage),gr(s.area),s.code,s.address,s.area,s.tk,s.engineer,s.notes,s.contacts,s.phone,s.qFloors,s.qSurface,s.qPrice,s.qVisit,s.qDelivery,s.qExtras,s.qEnergy,s.qEmail,...tagsOf(s),...(s.permits||[]).map(p=>[p.desc,p.engineer,p.locality].join(' '))].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
 function pass(s){const f=S.f;
  if(S.q){const q=S.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(!q.split(/\s+/).every(w=>hay(s).includes(w)))return false}
  if(f.day.size&&!f.day.has(String(s.day||'none')))return false;
@@ -348,9 +348,9 @@ function refresh(){for(const s of S.sites.values())upsertMarker(s);legend();if(S
 
 // ---------- Excel sync: the .xlsx inside the Sites folder <-> this map (two-way, Apartments tab)
 const XNS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun blocked',rating:'Rating',notes:'Notes',qFloors:'Floors available',qSurface:'Surface m²',qPrice:'Price €',contacts:'Phones / contacts',qVisit:'Visit availability'},XK=Object.keys(XF);
+const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun blocked',rating:'Rating',notes:'Notes',qFloors:'Floors available',qSurface:'Surface m²',qPrice:'Price €',contacts:'Phones / contacts',qVisit:'Visit availability',qDelivery:'Delivery date',qExtras:'Parking / storage price',qEnergy:'Energy class',qEmail:'Email'},XK=Object.keys(XF);
 // columns the map adds to the Apartments tab when they are missing (at the end of the header row)
-const XADD=['qFloors','qSurface','qPrice','contacts','qVisit'];
+const XADD=['qFloors','qSurface','qPrice','contacts','qVisit','qDelivery','qExtras','qEnergy','qEmail'];
 const X={del:{},seen:null,hold:new Set(),fh:null,name:'',mtime:-1,base:{},pend:{},rows:new Set(),busy:false,err:'',open:false,none:false,last:null,backed:false,again:false};
 const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(b){let c=~0;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return (~c)>>>0}
@@ -782,9 +782,9 @@ function nums(t,money){if(!t)return [];const k=money&&/(\d\s*(k|κ|χιλ)|χι�
 function ppm(s){const p=nums(s.qPrice,true).filter(n=>n>=10000),a=nums(s.qSurface).filter(n=>n>=15&&n<1000);if(!p.length||!a.length)return null;
  const lo=Math.round(Math.min(...p)/Math.min(...a)),hi=Math.round(Math.max(...p)/Math.max(...a));return lo===hi||p.length===1&&a.length===1?[lo]:[Math.min(lo,hi),Math.max(lo,hi)]}
 function phones(t){return [...new Set((String(t||'').match(/(?:\+30[\s-]?)?\d(?:[\s-]?\d){9}(?!\d)/g)||[]).map(x=>x.replace(/[\s-]/g,'')).filter(x=>/^(\+30)?(69|2)\d+$/.test(x)))]}
-function drawInfoCalc(){const box=$('infoCalc'),s=S.sites.get(S.sel);if(!box||!s)return;const r=ppm(s),ph=phones((s.contacts||'')+' '+(s.phone||'')),f=n=>n.toLocaleString('el-GR');
+function drawInfoCalc(){const box=$('infoCalc'),s=S.sites.get(S.sel);if(!box||!s)return;const r=ppm(s),ph=phones((s.contacts||'')+' '+(s.phone||'')),em=[...new Set(String(s.qEmail||'').match(/[^\s,;<>]+@[^\s,;<>]+\.[a-z]{2,}/gi)||[])],f=n=>n.toLocaleString('el-GR');
  box.replaceChildren(r?h('div',{class:'fact'},h('b',{text:'Τιμή ανά τ.μ.'+(r.length>1?' (εύρος, κατά προσέγγιση)':'')}),h('span',{text:r.map(f).join('–')+' €/τ.μ.'})):'',
-  ph.length?h('div',{class:'btns',style:'margin-top:6px'},...ph.map(n=>h('a',{class:'btn',href:'tel:'+n,text:'📞 '+n}))):'')}
+  ph.length||em.length?h('div',{class:'btns',style:'margin-top:6px'},...ph.map(n=>h('a',{class:'btn',href:'tel:'+n,text:'📞 '+n})),...em.map(m=>h('a',{class:'btn',href:'mailto:'+m,text:'✉️ '+m}))):'')}
 function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  if(!s){pb.replaceChildren(h('p',{class:'note',text:'Πατήστε μια πινέζα στον χάρτη για να ανοίξει η καρτέλα της. Η Λίστα δείχνει όλα τα εργοτάξια και τα Φίλτρα τα περιορίζουν.'}));return}
  const ro=!(S.live&&S.canWrite);
@@ -808,9 +808,10 @@ function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  // first details, typed in from a phone call or an ad (also columns in the Excel Apartments tab)
  const txt=(f,label,ph,wide)=>h('label',{class:wide?'wide':null},label,h('input',{id:'f-'+f,'data-f':f,type:'text',placeholder:ph,disabled:ro,value:s[f]||'',on:{input:e=>{save(s.code,{[f]:e.target.value.trim()?e.target.value:null});drawInfoCalc()}}}));
  const calc=h('div',{class:'wide',id:'infoCalc'});
- const info=h('div',{class:'form'},txt('qFloors','Διαθέσιμοι όροφοι','π.χ. 2ος, 4ος, ρετιρέ'),txt('qSurface','Εμβαδόν (τ.μ.)','π.χ. 85 ή 75–110'),txt('qPrice','Τιμή (€)','π.χ. 280.000 ή 250–320 χιλ.'),txt('qVisit','Διαθεσιμότητα για επίσκεψη','π.χ. Σάββατο 10–13, με ραντεβού'),
+ const info=h('div',{class:'form'},txt('qFloors','Διαθέσιμοι όροφοι','π.χ. 2ος, 4ος, ρετιρέ'),txt('qSurface','Εμβαδόν (τ.μ.)','π.χ. 85 ή 75–110'),txt('qPrice','Τιμή (€)','π.χ. 280.000 ή 250–320 χιλ.'),txt('qVisit','Διαθεσιμότητα για επίσκεψη','π.χ. Σάββατο 10–13, με ραντεβού'),txt('qDelivery','Ημερομηνία παράδοσης','π.χ. Ιούνιος 2027'),txt('qExtras','Τιμή θέσης στάθμευσης / αποθήκης','π.χ. θέση 15.000, αποθήκη 5.000'),txt('qEnergy','Ενεργειακή κλάση','π.χ. Α+'),txt('qEmail','Email','π.χ. sales@...'),
   ta('contacts','Τηλέφωνα / επαφές',s.phone?'Από το φύλλο: '+s.phone:'π.χ. Κατασκευαστής: Νίκος 69xxxxxxxx'),calc);
  info.querySelector('#f-contacts').addEventListener('input',()=>drawInfoCalc());
+ {const em=info.querySelector('#f-qEmail');em.type='email';em.inputMode='email';em.autocomplete='off'}
  setTimeout(drawInfoCalc,0);
  // files
  const files=h('div',{class:'files',id:'files'});drawFiles(files,s,ro);const ckBox=h('div',{id:'ckBox'});drawCk(ckBox,s);
@@ -856,7 +857,7 @@ const COLS=[['code','Κωδικός'],['address','Διεύθυνση'],['day','�
 function renderList(){const pb=$('pbody');const rows=visible().sort((a,b)=>{const k=S.sort;const kv=o=>k==='view'?viewScore(o):k==='qPrice'?(nums(o.qPrice,true).filter(n=>n>=10000)[0]??null):o[k];let x=kv(a),y=kv(b);if(x==null)return 1;if(y==null)return -1;return typeof x==='number'?x-y:String(x).localeCompare(String(y))}).sort((a,b)=>(!!a.dropped)-(!!b.dropped));
  const t=h('table',{class:'stack',id:'list'},h('thead',null,h('tr',null,...COLS.map(([k,l])=>h('th',{text:l+(S.sort===k?' ↓':''),on:{click:()=>{S.sort=k;renderList()}}})))),h('tbody',null,...rows.map(s=>h('tr',{style:s.dropped?'opacity:.45':'',title:s.dropped?'Απορρίφθηκε':'',on:{click:()=>select(s.code)}},h('td',null,h('span',{class:'dot',style:'background:'+colorOf(s)}),s.code),h('td',{text:s.address||''}),h('td',{text:s.day?s.day+'/'+s.stop:'—'}),h('td',{text:s.metroMin??'—'}),h('td',{text:s.parkMin??'—'}),h('td',{text:({g:'ανοιχτή',p:'σχολείο',a:'κτίριο μακριά',r:'κτίριο κοντά'})[viewScore(s)]||'—'}),h('td',{text:s.rating||'—'}),h('td',{text:s.qPrice||'—'}),h('td',{text:gr(stat(s))})))));
  pb.replaceChildren(h('p',{class:'sub',text:rows.length+' εργοτάξια ταιριάζουν'}),t)}
-function tsv(rows){const K=['code','address','area','tk','day','stop','lat','lng','metro','parkNear','parkLarge','openNext','railM','busyRoad','stage','storeys','engineer','facade','backFacade','sunWinter','sunSummer','front','streetW','oppFloors','myFloor','facing','noise','sun','status','rating','dropReason','tags','qFloors','qSurface','qPrice','qVisit','contacts','notes','folder'];const c=v=>String(Array.isArray(v)?v.join(', '):v??'').replace(/[\t\n\r]+/g,' ');return [K.join('\t'),...rows.map(s=>K.map(k=>c(s[k])).join('\t'))].join('\n')}
+function tsv(rows){const K=['code','address','area','tk','day','stop','lat','lng','metro','parkNear','parkLarge','openNext','railM','busyRoad','stage','storeys','engineer','facade','backFacade','sunWinter','sunSummer','front','streetW','oppFloors','myFloor','facing','noise','sun','status','rating','dropReason','tags','qFloors','qSurface','qPrice','qVisit','qDelivery','qExtras','qEnergy','qEmail','contacts','notes','folder'];const c=v=>String(Array.isArray(v)?v.join(', '):v??'').replace(/[\t\n\r]+/g,' ');return [K.join('\t'),...rows.map(s=>K.map(k=>c(s[k])).join('\t'))].join('\n')}
 if(0)addEventListener('claude:export',e=>e.detail.setRows('#list',visible().map(s=>({Code:s.code,Address:s.address||'',Day:s.day?s.day+'/'+s.stop:'',Metro:s.metro||'',Park:s.parkNear||'','Street façade faces':s.front||'',Rating:s.rating||'',Status:stat(s)+(s.dropped&&s.dropReason?' ('+s.dropReason+')':''),Keywords:tagsOf(s).join(', '),Notes:s.notes||'','Street View':s.lat!=null?sv(s):''}))));
 
 // ---------- filters
