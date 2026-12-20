@@ -208,7 +208,7 @@ function legend(){$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>h('
 
 // ---------- Greek display (stored values stay as in the spreadsheet)
 const GX={'Building close':'Κτίριο κοντά','Building far':'Κτίριο μακριά','Open street':'Ανοιχτός δρόμος','Park':'Πάρκο','School':'Σχολείο',
- 'Quiet':'Ήσυχο','Moderate':'Μέτριο','Loud':'Θορυβώδες','No':'Όχι','Partly':'Εν μέρει','Yes':'Ναι','Check':'Προς έλεγχο',
+ 'Quiet':'Ήσυχο','Moderate':'Μέτριο','Loud':'Θορυβώδες','No':'Όχι','Partly':'Εν μέρει','Yes':'Ναι','Check':'Προς έλεγχο','Google Maps link in Excel':'σύνδεσμος Google Maps από το Excel',
  'To visit':'Για επίσκεψη','Visited':'Επισκέφθηκα','Shortlisted':'Στη λίστα προτίμησης','Dropped':'Απορρίφθηκε',
  'N':'Β','NE':'ΒΑ','E':'Α','SE':'ΝΑ','S':'Ν','SW':'ΝΔ','W':'Δ','NW':'ΒΔ',
  'No / unknown':'Όχι / άγνωστο','Yes (2 street fronts)':'Ναι (2 προσόψεις σε δρόμο)',
@@ -561,6 +561,7 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
    else if(mv!==ev)P[k]={v:mv,t:Date.now()}}
   if(Object.keys(P).length)X.pend[code]=P;else delete X.pend[code];
   if(Object.keys(patch).length){applyX(code,patch);touched=true}}
+ try{if(await xPlanLinks(W))touched=true}catch(e){console.warn('plan/links',e)}
  const add=[...S.sites.values()].filter(s=>s.kind==='custom'&&!W.byCode.has(s.code)&&!X.hold.has(s.code));
  // one-way extras: Drive folder link and visit times
  const vcol=xEnsureCol(W,'Visited at');
@@ -584,6 +585,31 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   if(ckDo)X.ckH=ckH;for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
  else X.mtime=ft;
  X.seen=[...W.byCode.keys()].filter(c=>S.sites.has(c)).concat(add.filter(s=>S.sites.has(s.code)&&W.byCode.has(s.code)).map(s=>s.code));X.seen=[...new Set(X.seen)];X.err='';X.last=new Date();keepLocal();if(touched){refresh();if(S.sel)patchPanel();if(firstRead)toast('Οι αλλαγές από το Excel ήρθαν στον χάρτη')}xUI()}
+// Read-only from the workbook: visit day/stop from the "Visit plan" tab, and each site's Google Maps link
+// (Visit plan "Map", else New buildings / Early leads "Google Maps"). A link with coordinates moves the pin;
+// a link with only an address is what the card's Google Maps button opens. A link is applied only when it changes.
+async function xSheet(W,name){const sh=[...W.wb.getElementsByTagNameNS(XNS,'sheet')].find(x=>x.getAttribute('name')===name);if(!sh)return null;
+ const rid=sh.getAttributeNS(RNS,'id'),rels=xparse(await ztext(W.zs.find(e=>e.name==='xl/_rels/workbook.xml.rels')));const rel=[...rels.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===rid);if(!rel)return null;
+ const tg=rel.getAttribute('Target'),path=tg.startsWith('/')?tg.slice(1):'xl/'+tg.replace(/^\.\//,'');const e=W.zs.find(x=>x.name===path);if(!e)return null;const doc=xparse(await ztext(e));
+ const links={},rE=W.zs.find(x=>x.name===path.replace(/([^/]+)$/,'_rels/$1.rels'));
+ if(rE){const t={};for(const r of xparse(await ztext(rE)).getElementsByTagName('Relationship'))t[r.getAttribute('Id')]=r.getAttribute('Target');
+  for(const hl of doc.getElementsByTagNameNS(XNS,'hyperlink')){const id=hl.getAttributeNS(RNS,'id');if(id&&t[id])links[hl.getAttribute('ref').split(':')[0]]=t[id]}}
+ return{doc,links}}
+function xLinkOf(c,links,SS){if(!c)return null;const r=c.getAttribute('r');if(links[r])return links[r];const f=c.getElementsByTagNameNS(XNS,'f')[0];const m=f&&/HYPERLINK\(\s*"([^"]+)"/i.exec(f.textContent);if(m)return m[1];const v=cellVal(c,SS);return typeof v==='string'&&/^https?:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(v.trim())?v.trim():null}
+async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=false;
+ for(const name of ['Visit plan','New buildings','Early leads 2026']){const sh=await xSheet(W,name);if(!sh)continue;let cols=null,day=null;
+  for(const r of sh.doc.getElementsByTagNameNS(XNS,'row')){const cells={};for(const c of r.getElementsByTagNameNS(XNS,'c'))cells[cref(c)]=c;
+   const first=cellVal(cells[1],W.SS);const dm=typeof first==='string'&&/^\s*(?:Day|Ημέρα)\s*(\d+)/i.exec(first);if(dm){day=+dm[1];continue}
+   const vals=Object.entries(cells).map(([n,c])=>[+n,String(cellVal(c,W.SS)??'').trim()]);
+   if(vals.some(([,v])=>v==='Site code')){cols={};for(const[n,v]of vals){if(v==='Site code')cols.code=n;if(v==='Stop')cols.stop=n;if(/^(Map|Google Maps)$/i.test(v))cols.map=n}continue}
+   if(!cols||!cols.code)continue;const code=String(cellVal(cells[cols.code],W.SS)??'').trim();if(!S.sites.has(code))continue;
+   if(name==='Visit plan'&&day&&cols.stop){const st=parseInt(cellVal(cells[cols.stop],W.SS));if(st>0){plan.set(code,{day,stop:st});havePlan=true}}
+   if(cols.map&&!link.has(code)){const u=xLinkOf(cells[cols.map],sh.links,W.SS);if(u)link.set(code,u)}}}
+ let n=0;for(const s of S.sites.values()){const p={};
+  if(havePlan&&s.kind!=='custom'){const d=plan.get(s.code)||{day:null,stop:null};if((s.day??null)!==d.day)p.day=d.day;if((s.stop??null)!==d.stop)p.stop=d.stop}
+  const u=link.get(s.code);if(u&&u!==s.gmLink){p.gmLink=u;const q=parseLoc(u);if(q&&(s.lat==null||Math.hypot(q.la-s.lat,(q.ln-s.lng)*0.79)*111320>3)){p.lat=q.la;p.lng=q.ln;p.locSrc='Google Maps link in Excel';p.approx=false}}
+  if(Object.keys(p).length){save(s.code,p,true);n++}}
+ return n>0}
 function visitText(s){return (Array.isArray(s.visits)?s.visits:[]).map(v=>{const a=new Date(v.start);return a.toLocaleDateString('el-GR',{day:'2-digit',month:'2-digit'})+' '+a.toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})+(v.end?'–'+new Date(v.end).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'}):'')}).join('; ')}
 function setFormula(W,row,col,f){setCell(W,row,col,null);const c=row.cells[col];const fe=W.doc.createElementNS(XNS,'f');fe.textContent=f;c.appendChild(fe)}
 function xEnsureCol(W,title,key='visited'){if(W.cols[key])return W.cols[key];const hdr=W.hdr;let max=0,prev=null;for(const c of hdr.getElementsByTagNameNS(XNS,'c')){const n=cref(c);if(String(cellVal(c,W.SS)??'').trim()===title){W.cols[key]=n;return n}if(n>max){max=n;prev=c}}
@@ -734,7 +760,7 @@ function select(code,fly){if($('app').classList.contains('nopanel'))setPanel(tru
 function setTab(t){S.tab=t;for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===t);if(t==='site')renderSite();else if(t==='list')renderList();else renderFilters()}
 document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.t)));
 const sv=s=>'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+s.lat+','+s.lng;
-const gm=s=>'https://www.google.com/maps/search/?api=1&query='+s.lat+','+s.lng;
+const gm=s=>https(s.gmLink)||'https://www.google.com/maps/search/?api=1&query='+s.lat+','+s.lng;
 const dir=s=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+s.lat+','+s.lng;
 function fact(t,v,band){return h('div',{class:'fact'},h('b',{text:t}),h('span',null,band?h('span',{class:'dot',style:'background:'+(C[band]||C.n)}):null,v==null||v===''?'—':gr(String(v))))}
 function bandMin(m,a,b){return m==null?'n':m<=a?'g':m<=b?'a':'r'}
