@@ -106,7 +106,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 .lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg);padding:0}
 .lbl::before{display:none}
 #map:not(.z16) .lbl.site{display:none}
-.st{font-weight:800;font-size:12px;color:var(--rail)}.st.fut{color:#2563eb}.lbl.fut{color:#2563eb;font-style:italic}
+.st{font-weight:800;font-size:12px;color:var(--rail)}.st.fut{color:#2563eb;opacity:.7}.leaflet-tooltip.lbl.fut{color:#2563eb;font-style:italic;font-weight:600;opacity:.55!important}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:2000;display:none;flex-direction:column}
 #lb .strip{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
 #lb .strip>div{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;padding:10px}
@@ -519,7 +519,8 @@ async function subDir(s,kind){const id=await ensureDir(s);const want=SUB[kind]||
 async function pickDup(code){const ds=D.names.filter(n=>n===code||n.startsWith(code+' '));if(ds.length<2)return;
  for(const n of ds){const ch=await children(D.dirs[n],'id,mimeType');let any=ch.some(x=>x.mimeType!==FOLDER);if(!any)for(const g of ch)if((await children(g.id,'id')).length){any=true;break}
   if(any){D.names=[n,...D.names.filter(x=>x!==n)];return}}}
-async function ensureNewFolders(){for(const s of S.sites.values())if(s.kind==='custom'&&!dirOf(s)){await ensureDir(s);try{await ensureChecklist(s,false)}catch(e){}}}
+// every site gets its folder in Drive (with 01 Photos / 02 Plans / 03 Documents made on first use); new pins also get the visit sheet
+async function ensureNewFolders(){for(const s of S.sites.values())if(!dirOf(s)){await ensureDir(s);if(s.kind==='custom')try{await ensureChecklist(s,false)}catch(e){}}}
 // ---------- status line
 function setStatus(t){const el=$('stTxt');if(el)el.textContent=t;oneUI()}
 function folderUI(){const st=$('status');st.replaceChildren(h('span',{id:'stTxt',hidden:true}),h('span',{id:'xst',hidden:true}),h('span',{id:'qst',hidden:true}),h('span',{id:'brBox'}),h('span',{id:'one',role:'status'}));statusUI()}
