@@ -243,7 +243,7 @@ function atFloor(s){const T=s.sunTable;const w=+s.streetW,o=s.oppFloors,f=s.myFl
 const LEG={future:[['fb','Μελλοντικό μετρό ≤10 λεπτά'],['fp','10–15 λεπτά'],['fg','πάνω από 15 λεπτά'],['n','άγνωστο']],metro:[['g','Μετρό ≤10 λεπτά με τα πόδια'],['a','10–15 λεπτά'],['r','πάνω από 15 λεπτά'],['n','άγνωστο']],park:[['g','Πάρκο ≤3 λεπτά'],['a','4–6 λεπτά'],['r','πιο μακριά'],['n','άγνωστο']],view:[['g','Ανοιχτός δρόμος ή πάρκο'],['p','Σχολείο'],['a','Κτίριο μακριά'],['r','Κτίριο κοντά'],['n','δεν ελέγχθηκε ακόμη']],
  stage:[['#7b5ea7','Πρώιμη ένδειξη'],['#3b82c4','1 Μόνο έγκριση'],['#1f9e5a','2 Εκδόθηκε άδεια'],['#e89f0c','3 Υπό κατασκευή'],['#d7263d','4 Σχεδόν έτοιμο']],rating:[['#1f9e5a','5'],['#7cbf3a','4'],['#e8c20c','3'],['#ef7d22','2'],['#d7263d','1'],['n','χωρίς βαθμολογία']],day:[['#0b5cad','Ημέρα 1'],['#c2410c','Ημέρα 2'],['#7c3aed','Ημέρα 3'],['#0f9d8a','Ημέρα 4'],['n','εκτός προγράμματος']],sun:[['g','6 ώρες/ημέρα ή περισσότερο τον χειμώνα'],['a','3–6 ώρες'],['r','κάτω από 3 ώρες'],['n','δεν υπολογίστηκε']]};
 // Status filter chips on the map (same filter as in the Filters tab); none selected = all
-function stChips(){const b=$('stChips');if(!b)return;b.replaceChildren(...STATUS.map(x=>h('button',{type:'button','aria-pressed':S.f.status.has(x),title:gr(x),on:{click:()=>{S.f.status.has(x)?S.f.status.delete(x):S.f.status.add(x);refresh()}}},h('span',{text:gr(x).replace('Στη λίστα προτίμησης','Προτίμηση')}),h('b',{text:String([...S.sites.values()].filter(s=>stat(s)===x).length)}))))}
+function stChips(){const b=$('stChips');if(!b)return;b.replaceChildren(...STATUS.map(x=>h('button',{type:'button','aria-pressed':S.f.status.has(x),title:gr(x),on:{click:()=>{S.f.status.has(x)?S.f.status.delete(x):S.f.status.add(x);refresh();if(S.f.status.size&&visible().length)fitAll(true)}}},h('span',{text:gr(x).replace('Στη λίστα προτίμησης','Προτίμηση')}),h('b',{text:String([...S.sites.values()].filter(s=>stat(s)===x&&passEx(s,'status')).length)}))))}
 function legend(){stChips();$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>h('div',null,h('span',{class:'dot',style:'background:'+(C[k]||k)}),t)),h('div',{style:'margin-top:4px;color:var(--mute)'},h('span',{class:'st',text:'Ⓜ'}),' σταθμός ηλεκτρικού'),h('div',{style:'color:var(--mute)'},h('span',{class:'st fut',text:'Ⓜ'}),' μελλοντικός σταθμός'),h('div',{class:'w'},h('span',{class:'dot',style:'background:#d1d5db;box-shadow:0 0 0 1px #555'}),'× απορρίφθηκε · ✓ επισκέφθηκα · ★ προτίμηση'),h('div',{class:'w'},h('span',{class:'dot',style:'background:#9ca3af;opacity:.6;width:7px;height:7px'}),'μικρή γκρι = εκτός φίλτρου (για προσανατολισμό)'));dayBar();ovw()}
 
 
@@ -313,10 +313,12 @@ function pass(s){const f=S.f;
  if(f.quiet&&(s.railMin!=null?s.railMin<1:(s.railM!=null&&s.railM<60)))return false;
  if(f.minRating&&!((+s.rating||0)>=f.minRating))return false;
  return true}
+// Counts on the status and day bars follow every other active filter, so a number always matches the pins you see.
+function passEx(s,k){const o=S.f[k];S.f[k]=new Set();try{return pass(s)}finally{S.f[k]=o}}
 function visible(){return [...S.sites.values()].filter(s=>s.lat!=null&&pass(s))}
 function dayBar(){const b=$('dayBar');if(!b)return;const days=[...new Set([...S.sites.values()].map(s=>s.day).filter(Boolean))].sort((a,b)=>a-b),d1=dayOne();
  const all=h('button',{type:'button','aria-pressed':!S.f.day.size,text:'Όλες οι ημέρες',on:{click:()=>{S.f.day=new Set();refresh();if(S.tab==='filters')renderFilters(true)}}});
- b.replaceChildren(all,...days.map(d=>{const n=[...S.sites.values()].filter(s=>String(s.day)===String(d)),dr=n.filter(s=>s.dropped).length;
+ b.replaceChildren(all,...days.map(d=>{const n=[...S.sites.values()].filter(s=>String(s.day)===String(d)&&passEx(s,'day')),dr=n.filter(s=>s.dropped).length;
   return h('button',{type:'button','aria-pressed':d1===String(d),title:n.length+' εργοτάξια, '+dr+' απορρίφθηκαν',on:{click:()=>{S.f.day=new Set([String(d)]);refresh();fitAll(true);if(S.tab==='filters')renderFilters(true)}}},h('span',{class:'dot',style:'background:'+(DAYC[d]||'#888')}),'Ημ. '+d,h('span',{class:'sub',style:'font-weight:600;opacity:.75',text:(n.length-dr)+(dr?' · ×'+dr:'')}))}))}
 function ovw(){const box=$('ovw');if(!box||!map)return;const show=map.getZoom()>=15;box.style.display=show?'block':'none';if(!show)return;
  const pts=[...S.sites.values()].filter(s=>s.lat!=null);if(!pts.length)return;let a=90,b2=-90,c=180,d=-180;for(const s of pts){a=Math.min(a,s.lat);b2=Math.max(b2,s.lat);c=Math.min(c,s.lng);d=Math.max(d,s.lng)}
