@@ -643,7 +643,7 @@ async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=fa
  return n>0}
 // One sheet per visit day ("Ημέρα N"), rewritten from the map: everything known about each stop, in visit order
 const DAYK={'Βαθμός':'rating','Διαθέσιμοι όροφοι':'qFloors','Εμβαδόν τ.μ.':'qSurface','Τιμή €':'qPrice','Παράδοση':'qDelivery','Στάθμευση / αποθήκη':'qExtras','Ενεργειακή κλάση':'qEnergy','Τηλέφωνα / επαφές':'contacts','Email':'qEmail','Διαθεσιμότητα επίσκεψης':'qVisit','Μπαλκόνια':'facing','Λέξεις-κλειδιά':'tags','Σημειώσεις':'notes'};
-function daySheets(){const by={},base={};for(const s of S.sites.values()){if(!s.day||s.dropped)continue;(by[s.day]||(by[s.day]=[])).push(s)}
+function daySheets(){const by={},base={};for(const s of S.sites.values()){if(!s.day)continue;(by[s.day]||(by[s.day]=[])).push(s)}
  const H=['Στάση','Κωδικός','Διεύθυνση','Κατάσταση','Βαθμός','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','€/τ.μ.','Παράδοση','Στάθμευση / αποθήκη','Ενεργειακή κλάση','Τηλέφωνα / επαφές','Email','Διαθεσιμότητα επίσκεψης','Μετρό','Μελλοντικό μετρό','Πρόσοψη βλέπει σε','Πίσω όψη βλέπει σε','Μπαλκόνια','Θόρυβος','Ήλιος κρυμμένος','Λέξεις-κλειδιά','Σημειώσεις','Επισκέψεις','Google Maps','Φάκελος Drive'];
  const out={};for(const d of Object.keys(by).sort((a,b)=>a-b)){const rows=[H];
   for(const s of by[d].sort((a,b)=>(a.stop||999)-(b.stop||999))){const r=ppm(s),nm=dirOf(s),gl=gm(s);
