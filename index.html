@@ -420,6 +420,12 @@ function unzip(buf){const u=new Uint8Array(buf),v=new DataView(u.buffer,u.byteOf
   const name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));const ds=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true);out.push({name,method,crc,cs,us,raw:u.slice(ds,ds+cs)});p+=46+nl+xl+cl}return out}
 async function ztext(e){const b=e.method===0?e.raw:await zpipe(e.raw,new DecompressionStream('deflate-raw'));return new TextDecoder().decode(b)}
 async function zset(e,txt){const b=new TextEncoder().encode(txt);e.raw=await zpipe(b,new CompressionStream('deflate-raw'));e.method=8;e.crc=crc32(b);e.us=b.length;e.cs=e.raw.length}
+// Excel's list of formula cells (calcChain) goes stale when the map rewrites a sheet with fewer rows, and Excel then
+// "repairs" the file on open. It is optional: removing it makes Excel rebuild it, with nothing lost.
+async function xDropCalc(W){const i=W.zs.findIndex(e=>e.name==='xl/calcChain.xml');if(i<0)return;W.zs.splice(i,1);
+ for(const[n,sel]of [['[Content_Types].xml','Override'],['xl/_rels/workbook.xml.rels','Relationship']]){const e=W.zs.find(x=>x.name===n);if(!e)continue;const d=xparse(await ztext(e));let ch=false;
+  for(const el of [...d.getElementsByTagName(sel)])if(/calcChain/.test(el.getAttribute('PartName')||el.getAttribute('Target')||'')){el.parentNode.removeChild(el);ch=true}
+  if(ch)await zset(e,xser(d))}}
 function zip(entries){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
  for(const e of entries){const nm=enc.encode(e.name);const hd=new DataView(new ArrayBuffer(30));hd.setUint32(0,0x04034b50,true);hd.setUint16(4,20,true);hd.setUint16(6,0x800,true);hd.setUint16(8,e.method,true);hd.setUint16(12,0x21,true);hd.setUint32(14,e.crc,true);hd.setUint32(18,e.cs,true);hd.setUint32(22,e.us,true);hd.setUint16(26,nm.length,true);
   const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);c.setUint16(10,e.method,true);c.setUint16(14,0x21,true);c.setUint32(16,e.crc,true);c.setUint32(20,e.cs,true);c.setUint32(24,e.us,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
@@ -657,6 +663,7 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
    const nm=dirOf(s);if(nm&&W.cols.folder)setFormula(W,row,W.cols.folder,'HYPERLINK("'+folderUrl(D.dirs[nm])+'","open folder")')}
   const done=[];for(const[code,P]of Object.entries(X.pend)){const row=W.byCode.get(code);if(!row)continue;for(const[k,o]of Object.entries(P))if(W.cols[k]){setCell(W,row,W.cols[k],o.v);done.push([code,k,o.v])}}
   const cp=W.wb.getElementsByTagNameNS(XNS,'calcPr')[0];if(cp)cp.setAttribute('fullCalcOnLoad','1');
+  await xDropCalc(W);
   await zset(W.entry,xser(W.doc));await zset(W.wbE,xser(W.wb));const out=new Uint8Array(await zip(W.zs).arrayBuffer());
   const chk=unzip(out);xparse(await ztext(chk.find(e=>e.name===W.entry.name)));
   {const day=new Date().toISOString().slice(0,10),bn='backup '+day+' '+D.xl.name;if(X.backed!==bn){try{if(D.mapDir&&!(await children(D.mapDir,'id,name')).some(x=>x.name===bn))await upFile(bn,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream');X.backed=bn}catch(e){console.warn('backup',e)}}}
