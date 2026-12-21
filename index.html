@@ -95,11 +95,11 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 #lowLeft{position:absolute;left:10px;bottom:10px;z-index:500;display:flex;flex-direction:column;align-items:stretch;gap:6px;width:300px;max-width:calc(100% - 20px);background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.25);padding:8px 10px}
 #llHd{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:12px;color:var(--mute);letter-spacing:.03em}#llTog{border:0;background:none;color:var(--mute);font-weight:700;font-size:13px;min-height:28px;padding:0 4px;cursor:pointer}
 #lowLeft.fold{width:auto;padding:4px 8px}#lowLeft.fold #colorBy,#lowLeft.fold #legend{display:none}#lowLeft.fold #llHd{gap:10px}
-#legend{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px}#legend>div{margin:0!important;min-width:0}#legend .dot,#legend .st{flex-shrink:0}
-#stChips{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:500;display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.25);overflow:hidden;max-width:calc(100% - 180px)}
+#legend{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px}#legend>div{margin:0!important;min-width:0;white-space:normal!important}#legend>div.w{grid-column:1/-1}#legend .dot,#legend .st{flex-shrink:0}
+#stChips{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:max-content;z-index:500;display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.25);overflow:hidden;max-width:calc(100% - 180px)}
 #stChips button{flex-shrink:0;border:0;border-right:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;min-height:40px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}#stChips button:last-child{border-right:0}
 #stChips button[aria-pressed=true]{background:#0b5cad;color:#fff}#stChips b{font-weight:800;background:rgba(127,127,127,.18);border-radius:8px;padding:1px 7px;font-size:12px}#stChips button[aria-pressed=true] b{background:rgba(255,255,255,.25)}
-@media(max-width:640px){#stChips{left:58px;right:84px;transform:none;max-width:none;overflow-x:auto}#stChips button{padding:0 8px;font-size:12px}}
+@media(max-width:640px){#dayBar{left:58px;right:84px;transform:none;overflow-x:auto}#stChips{left:58px;right:84px;transform:none;max-width:none;overflow-x:auto}#stChips button{padding:0 8px;font-size:12px}}
 #lowLeft #colorBy{width:100%;font-weight:700;font-size:13px;background:var(--bg)}
 #one{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}#one .dot{margin:0}
 #legend div{display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -117,6 +117,21 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 #mode button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:6px;min-height:32px;padding:0 10px}
 .lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg);padding:0}
 .lbl::before{display:none}
+.pin{display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.8),0 1px 4px rgba(0,0,0,.55);color:#fff;font:800 10px/1 'Noto Sans',sans-serif;text-shadow:0 0 2px rgba(0,0,0,.6)}
+.pin.dr{color:#374151;text-shadow:none;border-color:#f3f4f6}
+.pin.sh{border-color:#fbbf24;border-width:3px}
+.pin.ctx{opacity:.6;border-width:1.5px;box-shadow:0 0 0 1px rgba(0,0,0,.7)}
+.pin.sel{border-width:3px;box-shadow:0 0 0 2.5px #111,0 0 0 9px rgba(37,99,235,.45);animation:pinp 1.6s ease-out infinite}
+@keyframes pinp{0%{box-shadow:0 0 0 2.5px #111,0 0 0 4px rgba(37,99,235,.6)}100%{box-shadow:0 0 0 2.5px #111,0 0 0 16px rgba(37,99,235,0)}}
+@media(prefers-reduced-motion:reduce){.pin.sel{animation:none}}
+.leaflet-tooltip.lbl.site{color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.leaflet-tooltip.lbl.site.ctx{display:none}.leaflet-tooltip.lbl.site.sel{font-size:13px;display:block!important}
+#dayBar{position:absolute;top:58px;left:50%;transform:translateX(-50%);width:max-content;z-index:500;display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.25);overflow:hidden}
+#dayBar button{flex-shrink:0;border:0;border-right:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 11px;min-height:36px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer}#dayBar button:last-child{border-right:0}
+#dayBar button[aria-pressed=true]{background:#111827;color:#fff}#dayBar .dot{width:10px;height:10px;margin:0;box-shadow:0 0 0 1.5px #fff}
+#qList{position:absolute;z-index:3000;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-height:60vh;overflow:auto;display:none;padding:4px 0}
+#qList button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:8px 12px;font-size:14px;cursor:pointer;color:var(--ink)}#qList button:hover,#qList button.on{background:var(--soft)}#qList b{min-width:56px}#qList .sub{margin-left:auto;font-size:12px}
+#ovw{position:absolute;right:10px;bottom:24px;z-index:500;width:170px;height:140px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;display:none}
+#ovw canvas{width:100%;height:100%;display:block}#ovw span{position:absolute;left:8px;top:5px;font-size:10.5px;font-weight:800;color:#475467}
 #map:not(.z16) .lbl.site{display:none}
 .st{font-weight:800;font-size:12px;color:var(--rail)}.st.fut{color:#2563eb;opacity:.7}.leaflet-tooltip.lbl.fut{color:#2563eb;font-style:italic;font-weight:600;opacity:.55!important}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:2000;display:none;flex-direction:column}
@@ -138,6 +153,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
  .grab::after{content:"";position:absolute;left:50%;top:8px;width:44px;height:5px;border-radius:3px;background:var(--line);transform:translateX(-50%)}
  #map{margin-bottom:0}
  #lowLeft{bottom:calc(46vh + 10px)}
+ #ovw{bottom:calc(46vh + 10px);width:130px;height:110px}
  header h1{font-size:17px}
 }
 @media(prefers-reduced-motion:reduce){#panel{transition:none}}
@@ -150,8 +166,11 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
  <input id="q" type="search" placeholder="Αναζήτηση: κωδικός, οδός, μηχανικός, λέξη-κλειδί…" aria-label="Αναζήτηση εργοταξίων">
  <span id="status"></span>
 </header>
+<div id="qList" role="listbox"></div>
 <div id="map"><canvas id="base"></canvas>
  <div id="stChips" role="group" aria-label="Φίλτρο κατάστασης"></div>
+ <div id="dayBar" role="group" aria-label="Ημέρα επίσκεψης"></div>
+ <div id="ovw" title="Όλη η περιοχή αναζήτησης · πατήστε για εμφάνιση όλων"><canvas width="340" height="280"></canvas><span>ΟΛΗ Η ΠΕΡΙΟΧΗ</span></div>
  <div id="lowLeft">
  <div id="llHd"><span>ΧΡΩΜΑ ΠΙΝΕΖΩΝ</span><button id="llTog" type="button" aria-expanded="true">▾ απόκρυψη</button></div>
  <select id="colorBy" aria-label="Χρωματισμός πινεζών">
@@ -194,6 +213,7 @@ const VIEW=['Building close','Building far','Open street','Park','School'];
 const BACK=VIEW;
 const OPTS={front:VIEW,back:BACK,facing:['N','NE','E','SE','S','SW','W','NW'],noise:['Quiet','Moderate','Loud'],sun:['No','Partly','Yes']};
 const LBL={front:'Η πρόσοψη στον δρόμο βλέπει σε',back:'Η πίσω όψη βλέπει σε',facing:'Τα κύρια μπαλκόνια βλέπουν',noise:'Θόρυβος',sun:'Ήλιος κρυμμένος από ψηλότερα κτίρια'};
+const DAYC={1:'#0b5cad',2:'#c2410c',3:'#7c3aed',4:'#0f9d8a'};
 const C={g:'#1f9e5a',a:'#e89f0c',r:'#d7263d',p:'#7c3aed',n:'#8a939c',fb:'#2563eb',fp:'#9333ea',fg:'#9ca3af'};
 // Future metro (Line 4 etc.): its own colours, so it never looks like today's metro
 const FUT=[['Βεΐκου',38.01928,23.75588,'Γραμμή 4, υπό κατασκευή (~2030)'],['Άνω Νέα Ιωνία',38.03206,23.75798,'Γραμμή 4, σχεδιάζεται'],['Νέα Φιλαδέλφεια',38.03384,23.73779,'Γραμμή 4, σχεδιάζεται'],['Πεύκη',38.05858,23.79261,'Γραμμή 4, σχεδιάζεται'],['Λυκόβρυση',38.06954,23.78260,'Γραμμή 4, σχεδιάζεται'],['Ολυμπιακό Στάδιο',38.03255,23.79444,'σχεδιάζεται']];
@@ -215,7 +235,7 @@ function colorOf(s){switch(S.colorBy){
  case 'view':return C[viewScore(s)]||C.n;
  case 'stage':{const n=parseInt(s.stage);return ['#7b5ea7','#3b82c4','#1f9e5a','#e89f0c','#d7263d'][n]||C.n}
  case 'rating':{const r=+s.rating||0;return r?['', '#d7263d','#ef7d22','#e8c20c','#7cbf3a','#1f9e5a'][r]:C.n}
- case 'day':return ({1:'#0b5cad',2:'#c2410c',3:'#7c3aed',4:'#0f9d8a'})[s.day]||C.n;
+ case 'day':return DAYC[s.day]||C.n;
  case 'sun':{const w=winter(s);return w==null?C.n:w>=6?C.g:w>=3?C.a:C.r}}}
 function winter(s){if(typeof s.sunWinter==='number')return s.sunWinter;const m=/^\s*([\d.]+)/.exec(s.sunFront||'');return m?+m[1]:null}
 const STATUS=['To visit','Visited','Shortlisted','Dropped'];function stat(s){return s.dropped?'Dropped':(s.status&&s.status!=='Dropped'?s.status:(s.visited==='Yes'?'Visited':'To visit'))}
@@ -224,7 +244,7 @@ const LEG={future:[['fb','Μελλοντικό μετρό ≤10 λεπτά'],['f
  stage:[['#7b5ea7','Πρώιμη ένδειξη'],['#3b82c4','1 Μόνο έγκριση'],['#1f9e5a','2 Εκδόθηκε άδεια'],['#e89f0c','3 Υπό κατασκευή'],['#d7263d','4 Σχεδόν έτοιμο']],rating:[['#1f9e5a','5'],['#7cbf3a','4'],['#e8c20c','3'],['#ef7d22','2'],['#d7263d','1'],['n','χωρίς βαθμολογία']],day:[['#0b5cad','Ημέρα 1'],['#c2410c','Ημέρα 2'],['#7c3aed','Ημέρα 3'],['#0f9d8a','Ημέρα 4'],['n','εκτός προγράμματος']],sun:[['g','6 ώρες/ημέρα ή περισσότερο τον χειμώνα'],['a','3–6 ώρες'],['r','κάτω από 3 ώρες'],['n','δεν υπολογίστηκε']]};
 // Status filter chips on the map (same filter as in the Filters tab); none selected = all
 function stChips(){const b=$('stChips');if(!b)return;b.replaceChildren(...STATUS.map(x=>h('button',{type:'button','aria-pressed':S.f.status.has(x),title:gr(x),on:{click:()=>{S.f.status.has(x)?S.f.status.delete(x):S.f.status.add(x);refresh()}}},h('span',{text:gr(x).replace('Στη λίστα προτίμησης','Προτίμηση')}),h('b',{text:String([...S.sites.values()].filter(s=>stat(s)===x).length)}))))}
-function legend(){stChips();$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>h('div',null,h('span',{class:'dot',style:'background:'+(C[k]||k)}),t)),h('div',{style:'margin-top:4px;color:var(--mute)'},h('span',{class:'st',text:'Ⓜ'}),' σταθμός ηλεκτρικού'),h('div',{style:'color:var(--mute)'},h('span',{class:'st fut',text:'Ⓜ'}),' μελλοντικός σταθμός'),h('div',null,h('span',{class:'dot',style:'background:#c9ced3;opacity:.6'}),'απορρίφθηκε'))}
+function legend(){stChips();$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>h('div',null,h('span',{class:'dot',style:'background:'+(C[k]||k)}),t)),h('div',{style:'margin-top:4px;color:var(--mute)'},h('span',{class:'st',text:'Ⓜ'}),' σταθμός ηλεκτρικού'),h('div',{style:'color:var(--mute)'},h('span',{class:'st fut',text:'Ⓜ'}),' μελλοντικός σταθμός'),h('div',{class:'w'},h('span',{class:'dot',style:'background:#d1d5db;box-shadow:0 0 0 1px #555'}),'× απορρίφθηκε · ✓ επισκέφθηκα · ★ προτίμηση'),h('div',{class:'w'},h('span',{class:'dot',style:'background:#9ca3af;opacity:.6;width:7px;height:7px'}),'μικρή γκρι = εκτός φίλτρου (για προσανατολισμό)'));dayBar();ovw()}
 
 
 // ---------- Greek display (stored values stay as in the spreadsheet)
@@ -294,6 +314,22 @@ function pass(s){const f=S.f;
  if(f.minRating&&!((+s.rating||0)>=f.minRating))return false;
  return true}
 function visible(){return [...S.sites.values()].filter(s=>s.lat!=null&&pass(s))}
+function dayBar(){const b=$('dayBar');if(!b)return;const days=[...new Set([...S.sites.values()].map(s=>s.day).filter(Boolean))].sort((a,b)=>a-b),d1=dayOne();
+ const all=h('button',{type:'button','aria-pressed':!S.f.day.size,text:'Όλες οι ημέρες',on:{click:()=>{S.f.day=new Set();refresh();if(S.tab==='filters')renderFilters(true)}}});
+ b.replaceChildren(all,...days.map(d=>{const n=[...S.sites.values()].filter(s=>String(s.day)===String(d)),dr=n.filter(s=>s.dropped).length;
+  return h('button',{type:'button','aria-pressed':d1===String(d),title:n.length+' εργοτάξια, '+dr+' απορρίφθηκαν',on:{click:()=>{S.f.day=new Set([String(d)]);refresh();fitAll(true);if(S.tab==='filters')renderFilters(true)}}},h('span',{class:'dot',style:'background:'+(DAYC[d]||'#888')}),'Ημ. '+d,h('span',{class:'sub',style:'font-weight:600;opacity:.75',text:(n.length-dr)+(dr?' · ×'+dr:'')}))}))}
+function ovw(){const box=$('ovw');if(!box||!map)return;const show=map.getZoom()>=15;box.style.display=show?'block':'none';if(!show)return;
+ const pts=[...S.sites.values()].filter(s=>s.lat!=null);if(!pts.length)return;let a=90,b2=-90,c=180,d=-180;for(const s of pts){a=Math.min(a,s.lat);b2=Math.max(b2,s.lat);c=Math.min(c,s.lng);d=Math.max(d,s.lng)}
+ const cv=box.querySelector('canvas'),g=cv.getContext('2d'),W=cv.width,H=cv.height,pad=22,k=Math.cos(((a+b2)/2)*Math.PI/180),sx=(W-2*pad)/((d-c)*k||1),sy=(H-2*pad-14)/((b2-a)||1),sc=Math.min(sx,sy);
+ const X=ln=>W/2+(ln-(c+d)/2)*k*sc,Y=la=>H/2+8-(la-(a+b2)/2)*sc;g.clearRect(0,0,W,H);
+ for(const s of pts){const on=pass(s);g.beginPath();g.arc(X(s.lng),Y(s.lat),on?4:2.5,0,7);g.fillStyle=!on||s.dropped?'#b8bec7':colorOf(s);g.fill()}
+ const bb=map.getBounds();g.strokeStyle='#d7263d';g.lineWidth=3;g.strokeRect(X(bb.getWest()),Y(bb.getNorth()),Math.max(6,X(bb.getEast())-X(bb.getWest())),Math.max(6,Y(bb.getSouth())-Y(bb.getNorth())));
+ const sel=S.sel&&S.sites.get(S.sel);if(sel&&sel.lat!=null){g.beginPath();g.arc(X(sel.lng),Y(sel.lat),7,0,7);g.lineWidth=3;g.strokeStyle='#111';g.stroke()}}
+function qMatches(q){q=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(!q)return[];const w=q.split(/\s+/);return [...S.sites.values()].filter(s=>w.every(x=>hay(s).includes(x))).sort((x,y)=>(x.code.toLowerCase().startsWith(q)?0:1)-(y.code.toLowerCase().startsWith(q)?0:1)||x.code.localeCompare(y.code)).slice(0,8)}
+function qPick(s){S.q='';$('q').value=s.code+' · '+(s.address||'');$('qList').style.display='none';select(s.code,'ctx');refresh()}
+function qShow(){const L2=$('qList'),r=$('q').getBoundingClientRect(),m=qMatches($('q').value.trim());if(!m.length){L2.style.display='none';return}
+ L2.style.left=r.left+'px';L2.style.top=(r.bottom+4)+'px';L2.style.width=Math.max(r.width,320)+'px';
+ L2.replaceChildren(...m.map((s,i)=>h('button',{type:'button',class:i?'':'on',on:{mousedown:e=>e.preventDefault(),click:()=>qPick(s)}},h('span',{class:'dot',style:'background:'+(s.dropped?'#d1d5db':colorOf(s))}),h('b',{text:s.code}),h('span',{text:s.address||''}),h('span',{class:'sub',text:gr(stat(s))}))));L2.style.display='block'}
 
 // ---------- map + basemap
 map=L.map('map',{zoomControl:true,zoomAnimation:false,minZoom:12,maxZoom:19,preferCanvas:false,attributionControl:true}).setView([38.043,23.763],14);
@@ -352,14 +388,20 @@ for(const[n,la,ln]of STATIONS)L.marker([la,ln],{icon:L.divIcon({className:'st',h
 map.on('zoomend',()=>$('map').classList.toggle('z16',map.getZoom()>=16));
 
 // ---------- markers
+function dayOne(){return S.f.day.size===1?[...S.f.day][0]:null}
+function pinOf(s,on,sel){const st=stat(s),dr=st==='Dropped',d1=dayOne(),num=on&&d1&&String(s.day)===d1&&s.stop;
+ const size=sel?26:!on?10:num?20:dr?15:st==='Shortlisted'?19:16;
+ const sym=!on?'':num?String(s.stop):st==='Visited'?'✓':st==='Shortlisted'?'★':dr?'×':'';
+ const cls='pin'+(dr?' dr':'')+(st==='Shortlisted'?' sh':'')+(on?'':' ctx')+(sel?' sel':'');
+ const bg=!on?(dr?'#d1d5db':'#9ca3af'):dr?'#d1d5db':colorOf(s);
+ return {key:[size,sym,cls,bg].join('|'),icon:L.divIcon({className:'',html:'<div class="'+cls+'" style="background:'+bg+(size<14?';font-size:0':'')+(num&&String(s.stop).length>1?';font-size:9px':'')+'">'+sym+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]}),z:sel?2000:!on?-1000:dr?-500:st==='Shortlisted'?300:0,size}}
 function upsertMarker(s){let m=markers.get(s.code);
  if(s.lat==null){if(m){m.remove();markers.delete(s.code)}return}
- const on=pass(s),sel=S.sel===s.code;
- const dr=!!s.dropped;const st={radius:sel?11:dr?5:7,color:sel?'#000':'#fff',weight:sel?3:1.5,fillColor:dr?'#c9ced3':colorOf(s),fillOpacity:!on?0.15:dr?0.6:0.95,opacity:on?(dr?0.6:1):0.2};
- if(!m){m=L.circleMarker([s.lat,s.lng],st).addTo(map);m.bindTooltip(s.code,{permanent:true,direction:'top',offset:[0,-6],className:'lbl site'});m.on('click',()=>select(s.code,false));markers.set(s.code,m)}
- else{m.setLatLng([s.lat,s.lng]);m.setStyle(st)}
- if(sel)m.bringToFront();else if(dr)m.bringToBack();
- const t=m.getTooltip();if(t)t.getElement()?.style.setProperty('opacity',on?(dr?0.45:1):0.25)}
+ const on=pass(s),sel=S.sel===s.code,P=pinOf(s,on,sel);
+ if(!m){m=L.marker([s.lat,s.lng],{icon:P.icon,keyboard:false,riseOnHover:true}).addTo(map);m.bindTooltip(s.code,{permanent:true,direction:'top',offset:[0,-P.size/2],className:'lbl site'});m.on('click',()=>select(s.code,false));markers.set(s.code,m);m._pk=P.key}
+ else{m.setLatLng([s.lat,s.lng]);if(m._pk!==P.key){m.setIcon(P.icon);m._pk=P.key;const tt=m.getTooltip();if(tt)tt.options.offset=L.point(0,-P.size/2)}}
+ m.setZIndexOffset(P.z);
+ const t=m.getTooltip()?.getElement();if(t){t.classList.toggle('ctx',!on);t.classList.toggle('sel',sel);t.style.opacity=on?(stat(s)==='Dropped'?0.6:1):0}}
 function refresh(){for(const s of S.sites.values())upsertMarker(s);legend();if(S.tab==='list')renderList();if(S.tab==='filters')renderFilters(true)}
 
 // ---------- Excel sync: the .xlsx inside the Sites folder <-> this map (two-way, Apartments tab)
@@ -821,7 +863,7 @@ async function sortFiles(list){const out=$('sortOut');out.replaceChildren(h('p',
    for(const r of rows){if(!r.m.code)continue;try{const dir=await subDir(S.sites.get(r.m.code),'photo');e.target.textContent='Ανέβασμα '+(n+1)+'…';await upFile(r.f.name,dir,r.f,r.f.type);n++}catch(err){toast('Δεν ανέβηκε '+r.f.name+': '+err.message)}}
    out.replaceChildren(h('p',{class:'note',text:'Ανέβηκαν '+n+' φωτογραφίες στους φακέλους των εργοταξίων.'}))}}})))}
 // ---------- selection & panel
-function select(code,fly){if($('app').classList.contains('nopanel'))setPanel(true);S.sel=code;const s=S.sites.get(code);refresh();setTab('site');if(s&&fly!==false&&s.lat!=null)map.setView([s.lat,s.lng],Math.max(map.getZoom(),17));if(s&&fly===false&&s.lat!=null&&innerWidth<=820)map.panTo([s.lat,s.lng]);if(innerWidth<=820)$('panel').classList.remove('min')}
+function select(code,fly){if($('app').classList.contains('nopanel'))setPanel(true);S.sel=code;const s=S.sites.get(code);refresh();setTab('site');if(s&&fly==='ctx'&&s.lat!=null)map.setView([s.lat,s.lng],16);else if(s&&fly!==false&&s.lat!=null)map.setView([s.lat,s.lng],Math.max(map.getZoom(),17));if(s&&fly===false&&s.lat!=null&&innerWidth<=820)map.panTo([s.lat,s.lng]);if(innerWidth<=820)$('panel').classList.remove('min')}
 function setTab(t){S.tab=t;for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===t);if(t==='site')renderSite();else if(t==='list')renderList();else renderFilters()}
 document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.t)));
 const sv=s=>'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+s.lat+','+s.lng;
@@ -939,7 +981,7 @@ function setPanel(show){$('app').classList.toggle('nopanel',!show);try{localStor
 $('hideP').addEventListener('click',()=>setPanel(false));$('showP').addEventListener('click',()=>setPanel(true));
 try{if(localStorage.getItem('aptmap-nopanel')==='1')setPanel(false)}catch(e){}
 // clicks on the buttons that float over the map must not count as a tap on the map
-for(const id of ['mapbtns','mode','lowLeft','stChips'])if($(id)){L.DomEvent.disableClickPropagation($(id));L.DomEvent.disableScrollPropagation($(id))}
+for(const id of ['mapbtns','mode','lowLeft','stChips','dayBar','ovw'])if($(id)){L.DomEvent.disableClickPropagation($(id));L.DomEvent.disableScrollPropagation($(id))}
 // Read a position from a Google Maps link or plain coordinates
 function parseLoc(t){t=(t||'').trim();if(!t)return null;try{t=decodeURIComponent(t)}catch(e){}
  const N='(-?\\d{1,3}\\.\\d+)';const pats=[new RegExp('!3d'+N+'!4d'+N),new RegExp('@'+N+','+N),new RegExp('[?&](?:q|query|ll|destination|center|daddr|sll)=(?:loc:)?'+N+'\\s*,\\s*'+N),new RegExp('^'+N+'\\s*[,; ]\\s*'+N+'$'),new RegExp(N+'\\s*,\\s*'+N)];
@@ -1007,10 +1049,13 @@ $('locBtn').addEventListener('click',()=>{if(LOC.w!=null){locStop();return}if(!n
   if(LOC.first){LOC.first=false;map.setView([la,ln],Math.max(map.getZoom(),18))}locBarUI()},
   e=>{toast('Δεν βρέθηκε θέση: '+(e.code===1?'δεν δόθηκε άδεια τοποθεσίας στον browser':e.message));locStop()},{enableHighAccuracy:true,timeout:30000,maximumAge:5000})});
 $('addBtn').addEventListener('click',()=>{if(!(S.live&&S.canWrite)){toast('Οι αλλαγές είναι κλειστές: η online βάση δεν είναι συνδεδεμένη.');return}startMode('add')});
-function fitAll(onlyVisible){const pts=(onlyVisible?visible():[...S.sites.values()].filter(s=>s.lat!=null)).map(s=>[s.lat,s.lng]);if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:17})}
+function fitAll(onlyVisible){const pts=(onlyVisible?visible():[...S.sites.values()].filter(s=>s.lat!=null)).map(s=>[s.lat,s.lng]);if(pts.length)map.fitBounds(pts,{paddingTopLeft:[30,110],paddingBottomRight:[30,30],maxZoom:17})}
 $('fitBtn').addEventListener('click',()=>fitAll(true));
 
-$('q').addEventListener('input',e=>{S.q=e.target.value.trim();refresh()});
+$('q').addEventListener('input',e=>{S.q=e.target.value.trim();refresh();qShow()});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const m=qMatches($('q').value.trim());if(m[0]){e.preventDefault();qPick(m[0])}}else if(e.key==='Escape'){$('qList').style.display='none'}});
+$('q').addEventListener('blur',()=>setTimeout(()=>$('qList').style.display='none',150));$('q').addEventListener('focus',()=>{if(S.q)qShow()});
+$('ovw').addEventListener('click',()=>fitAll(false));map.on('moveend zoomend',ovw);
 $('colorBy').addEventListener('change',e=>{S.colorBy=e.target.value;refresh()});
 function llFold(f){$('lowLeft').classList.toggle('fold',f);$('llTog').textContent=f?'▸ εμφάνιση':'▾ απόκρυψη';$('llTog').setAttribute('aria-expanded',String(!f));try{localStorage.setItem('aptmapFold',f?'1':'')}catch(e){}}
 $('llTog').addEventListener('click',()=>llFold(!$('lowLeft').classList.contains('fold')));try{if(localStorage.getItem('aptmapFold'))llFold(true)}catch(e){}
