@@ -94,6 +94,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 .chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 #lowLeft{position:absolute;left:10px;bottom:10px;z-index:500;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100% - 20px)}
 #legend{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;max-width:240px}
+#stChips{display:flex;flex-wrap:wrap;gap:4px}#stChips button{min-height:32px;padding:0 10px;border-radius:16px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.25)}#stChips button[aria-pressed=true]{background:#0b5cad;color:#fff;border-color:#0b5cad}
 #lowLeft #colorBy{max-width:100%;font-weight:700;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.25);background:var(--bg)}
 #one{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}#one .dot{margin:0}
 #legend div{display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -142,6 +143,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 </header>
 <div id="map"><canvas id="base"></canvas>
  <div id="lowLeft">
+ <div id="stChips" role="group" aria-label="Φίλτρο κατάστασης"></div>
  <select id="colorBy" aria-label="Χρωματισμός πινεζών">
   <option value="metro">Χρώμα: απόσταση από μετρό</option>
   <option value="future">Χρώμα: μελλοντικό μετρό (Γραμμή 4)</option>
@@ -210,7 +212,9 @@ const STATUS=['To visit','Visited','Shortlisted','Dropped'];function stat(s){ret
 function atFloor(s){const T=s.sunTable;const w=+s.streetW,o=s.oppFloors,f=s.myFloor;if(!Array.isArray(T)||!w||o===''||o==null||f===''||f==null)return null;const ang=Math.round(Math.atan(Math.max(0,(+o)*3.1-((+f)*3.1+1.5))/w)*180/Math.PI);return T[Math.min(60,ang)]}
 const LEG={future:[['fb','Μελλοντικό μετρό ≤10 λεπτά'],['fp','10–15 λεπτά'],['fg','πάνω από 15 λεπτά'],['n','άγνωστο']],metro:[['g','Μετρό ≤10 λεπτά με τα πόδια'],['a','10–15 λεπτά'],['r','πάνω από 15 λεπτά'],['n','άγνωστο']],park:[['g','Πάρκο ≤3 λεπτά'],['a','4–6 λεπτά'],['r','πιο μακριά'],['n','άγνωστο']],view:[['g','Ανοιχτός δρόμος ή πάρκο'],['p','Σχολείο'],['a','Κτίριο μακριά'],['r','Κτίριο κοντά'],['n','δεν ελέγχθηκε ακόμη']],
  stage:[['#7b5ea7','Πρώιμη ένδειξη'],['#3b82c4','1 Μόνο έγκριση'],['#1f9e5a','2 Εκδόθηκε άδεια'],['#e89f0c','3 Υπό κατασκευή'],['#d7263d','4 Σχεδόν έτοιμο']],rating:[['#1f9e5a','5'],['#7cbf3a','4'],['#e8c20c','3'],['#ef7d22','2'],['#d7263d','1'],['n','χωρίς βαθμολογία']],day:[['#0b5cad','Ημέρα 1'],['#c2410c','Ημέρα 2'],['#7c3aed','Ημέρα 3'],['#0f9d8a','Ημέρα 4'],['n','εκτός προγράμματος']],sun:[['g','6 ώρες/ημέρα ή περισσότερο τον χειμώνα'],['a','3–6 ώρες'],['r','κάτω από 3 ώρες'],['n','δεν υπολογίστηκε']]};
-function legend(){$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>h('div',null,h('span',{class:'dot',style:'background:'+(C[k]||k)}),t)),h('div',{style:'margin-top:4px;color:var(--mute)'},h('span',{class:'st',text:'Ⓜ'}),' σταθμός ηλεκτρικού'),h('div',{style:'color:var(--mute)'},h('span',{class:'st fut',text:'Ⓜ'}),' μελλοντικός σταθμός'),h('div',null,h('span',{class:'dot',style:'background:#c9ced3;opacity:.6'}),'απορρίφθηκε'))}
+// Status filter chips on the map (same filter as in the Filters tab); none selected = all
+function stChips(){const b=$('stChips');if(!b)return;b.replaceChildren(...STATUS.map(x=>h('button',{type:'button','aria-pressed':S.f.status.has(x),text:gr(x)+' ('+[...S.sites.values()].filter(s=>stat(s)===x).length+')',on:{click:()=>{S.f.status.has(x)?S.f.status.delete(x):S.f.status.add(x);refresh()}}})))}
+function legend(){stChips();$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>h('div',null,h('span',{class:'dot',style:'background:'+(C[k]||k)}),t)),h('div',{style:'margin-top:4px;color:var(--mute)'},h('span',{class:'st',text:'Ⓜ'}),' σταθμός ηλεκτρικού'),h('div',{style:'color:var(--mute)'},h('span',{class:'st fut',text:'Ⓜ'}),' μελλοντικός σταθμός'),h('div',null,h('span',{class:'dot',style:'background:#c9ced3;opacity:.6'}),'απορρίφθηκε'))}
 
 
 // ---------- Greek display (stored values stay as in the spreadsheet)
@@ -354,7 +358,7 @@ const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun bl
 // columns the map adds to the Apartments tab when they are missing (at the end of the header row)
 const XADD=['qFloors','qSurface','qPrice','contacts','qVisit','qDelivery','qExtras','qEnergy','qEmail','back','facing','tags','dropReason','streetW','oppFloors','myFloor'];
 const XNUM=new Set(['streetW','oppFloors','myFloor']);
-const X={del:{},seen:null,hold:new Set(),fh:null,name:'',mtime:-1,base:{},pend:{},rows:new Set(),busy:false,err:'',open:false,none:false,last:null,backed:false,again:false};
+const X={dayBase:{},del:{},seen:null,hold:new Set(),fh:null,name:'',mtime:-1,base:{},pend:{},rows:new Set(),busy:false,err:'',open:false,none:false,last:null,backed:false,again:false};
 const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(b){let c=~0;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return (~c)>>>0}
 async function zpipe(b,s){return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer())}
@@ -455,7 +459,7 @@ async function getBytes(id){return new Uint8Array(await (await api('files/'+id+'
 const folderUrl=id=>'https://drive.google.com/drive/folders/'+id;
 // ---------- start
 async function boot(){folderUI();loadBase();pump().catch(()=>{});
- try{const r=JSON.parse(localStorage.getItem(LS)||'null');if(r&&r.sites)OV=r.sites;if(r&&r.excel){X.base=r.excel.base||{};X.pend=r.excel.pend||{};X.del=r.excel.del||{};X.seen=r.excel.seen||null}if(r&&r.seed)window.SITES=r.seed;LOCALDIRTY=!!(r&&r.dirty)}catch(e){}
+ try{const r=JSON.parse(localStorage.getItem(LS)||'null');if(r&&r.sites)OV=r.sites;if(r&&r.excel){X.base=r.excel.base||{};X.pend=r.excel.pend||{};X.del=r.excel.del||{};X.seen=r.excel.seen||null;X.dayBase=r.excel.dayBase||{}}if(r&&r.seed)window.SITES=r.seed;LOCALDIRTY=!!(r&&r.dirty)}catch(e){}
  applyOV();refresh();fitAll();
  try{const t=JSON.parse(sessionStorage.getItem('aptmap-tok')||'null');if(t&&t.e>Date.now()){D.tok=t.t;D.exp=t.e}}catch(e){}
  if(D.tok)await connect();else{D.state=CLIENT_ID?'signin':'config';statusUI()}}
@@ -478,25 +482,33 @@ async function scanRoot(){const ch=await children(D.root,'id,name,mimeType,modif
  xls.sort((a,b)=>Date.parse(b.modifiedTime)-Date.parse(a.modifiedTime));D.xl=xls[0]||null;D.xlCount=xls.length;
  D.lock=!!(D.xl&&ch.some(f=>f.name==='~$'+D.xl.name));return ch}
 // ---------- your edits: sites-data.json in the Sites folder (the same file "Open map.html" uses on the PC)
-function payload(){return JSON.stringify({app:'apartment-sites-map',savedAt:new Date().toISOString(),sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen}},null,1)}
-function keepLocal(){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen},seed:window.SITES,dirty:LOCALDIRTY}))}catch(e){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen},dirty:LOCALDIRTY}))}catch(e2){}}}
+function payload(){return JSON.stringify({app:'apartment-sites-map',savedAt:new Date().toISOString(),sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen,dayBase:X.dayBase}},null,1)}
+function keepLocal(){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen,dayBase:X.dayBase},seed:window.SITES,dirty:LOCALDIRTY}))}catch(e){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen,dayBase:X.dayBase},dirty:LOCALDIRTY}))}catch(e2){}}}
+// Two devices edited the same site: keep the newest value of EACH field (per-field edit times in _t), so an edit
+// on the tablet and another on the PC never overwrite each other. A deletion still wins only if it is newer.
+const sj=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x);
+function mergeSite(a,b){if(!a)return b;if(!b)return a;if(a.__deleted||b.__deleted)return (b.updated||'')>(a.updated||'')?b:a;
+ const tm=(x,k)=>(x._t&&x._t[k])||x.updated||'';const out={},t={};
+ for(const k of new Set([...Object.keys(a),...Object.keys(b)])){if(k==='_t'||k==='updated')continue;const ta=tm(a,k),tb=tm(b,k);
+  if(!(k in b)){out[k]=a[k];t[k]=ta}else if(!(k in a)){out[k]=b[k];t[k]=tb}else if(tb>ta){out[k]=b[k];t[k]=tb}else{out[k]=a[k];t[k]=ta}}
+ out.updated=(b.updated||'')>(a.updated||'')?b.updated:a.updated;out._t=t;return out}
 async function pullData(first){if(!D.data)return;const m=await api('files/'+D.data.id+'?fields=id,modifiedTime&supportsAllDrives=true');if(!first&&m.modifiedTime===D.dataMod)return;
  const j=JSON.parse(new TextDecoder().decode(await getBytes(D.data.id)));const fo=j.sites||{};let changed=false;
- for(const[c,o]of Object.entries(fo)){const mine=OV[c];if(!mine||(o.updated||'')>(mine.updated||'')){OV[c]=o;changed=true}}
- for(const[c,o]of Object.entries(OV))if(!fo[c]||(o.updated||'')>(fo[c].updated||''))LOCALDIRTY=true;
+ for(const[c,o]of Object.entries(fo)){const mine=OV[c];const mg=mergeSite(mine,o);if(sj(mg)!==sj(mine)){OV[c]=mg;changed=true}}
+ for(const[c,o]of Object.entries(OV))if(!fo[c]||sj(o)!==sj(fo[c]))LOCALDIRTY=true;
  D.dataMod=m.modifiedTime;if(changed){applyOV();refresh();if(S.sel)patchPanel()}keepLocal()}
 async function pushData(){if(!LOCALDIRTY||D.state!=='ok')return;const blob=new Blob([payload()],{type:'application/json'});
  if(D.data){await pullData();const r=await putFile(D.data.id,new Blob([payload()],{type:'application/json'}),'application/json');D.dataMod=r.modifiedTime}
  else{const r=await upFile('sites-data.json',D.root,blob,'application/json');D.data=r;const m=await api('files/'+r.id+'?fields=modifiedTime');D.dataMod=m.modifiedTime}
  LOCALDIRTY=false;keepLocal();setStatus('Αποθηκεύτηκε στο Drive ✓')}
-function save(code,patch,fromX){const s=S.sites.get(code);if(!s)return;const now=new Date().toISOString();Object.assign(s,patch,{updated:now});OV[code]={...(OV[code]||{}),...patch,updated:now};LOCALDIRTY=true;keepLocal();upsertMarker(s);if(!fromX)xMark(code,patch);setStatus(D.state==='ok'?'Αποθήκευση…':'Κρατήθηκε σε αυτή τη συσκευή· θα ανέβει στο Drive μόλις συνδεθείτε');soon(1500)}
+function save(code,patch,fromX){const s=S.sites.get(code);if(!s)return;const now=new Date().toISOString();Object.assign(s,patch,{updated:now});const t0=(OV[code]&&OV[code]._t)||{},t={...t0};for(const k of Object.keys(patch))t[k]=now;OV[code]={...(OV[code]||{}),...patch,updated:now,_t:t};LOCALDIRTY=true;keepLocal();upsertMarker(s);if(!fromX)xMark(code,patch);setStatus(D.state==='ok'?'Αποθήκευση…':'Κρατήθηκε σε αυτή τη συσκευή· θα ανέβει στο Drive μόλις συνδεθείτε');soon(1500)}
 function createSite(doc){delete X.del[doc.code];OV[doc.code]={...doc,updated:new Date().toISOString()};S.sites.set(doc.code,{...doc});LOCALDIRTY=true;keepLocal();soon(500);return Promise.resolve()}
-function deleteSite(code,fromExcel){const now=new Date().toISOString();OV[code]={__deleted:true,purge:true,updated:now};X.del[code]=now;delete X.pend[code];delete X.base[code];S.sites.delete(code);upsertMarker({code});refresh();LOCALDIRTY=true;keepLocal();setStatus('Διαγραφή '+code+'…');soon(300)}
+function deleteSite(code,fromExcel){const now=new Date().toISOString();OV[code]={__deleted:true,purge:true,updated:now,was:OV[code]&&!OV[code].__deleted?OV[code]:(S.sites.get(code)?{...S.sites.get(code)}:null)};X.del[code]=now;delete X.pend[code];delete X.base[code];S.sites.delete(code);upsertMarker({code});refresh();LOCALDIRTY=true;keepLocal();setStatus('Διαγραφή '+code+'…');soon(300)}
 // Deleted pins: their Drive folder goes to the Drive bin (any device can do it; recoverable for 30 days from the bin)
 async function purgeDeleted(){for(const[c,o]of Object.entries(OV)){if(!(o&&o.__deleted)){if(X.del[c]&&o)delete X.del[c];continue}
   if(o.purge===false)continue;if(!X.del[c])X.del[c]=o.updated||new Date().toISOString();let nf=0;
   for(const n of D.names.filter(n=>n===c||n.startsWith(c+' '))){await api('files/'+D.dirs[n]+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});D.names=D.names.filter(x=>x!==n);delete D.dirs[n];nf++}
-  OV[c]={__deleted:true,purge:false,updated:new Date().toISOString()};LOCALDIRTY=true;keepLocal();toast('Το '+c+' διαγράφηκε'+(nf?': '+nf+(nf>1?' φάκελοι πήγαν':' φάκελος πήγε')+' στον κάδο του Drive.':'.')+' Η γραμμή του στο Excel αδειάζει στον επόμενο συγχρονισμό.');X.dirty=true}}
+  OV[c]={__deleted:true,purge:false,updated:new Date().toISOString(),was:o.was||null};LOCALDIRTY=true;keepLocal();toast('Το '+c+' διαγράφηκε'+(nf?': '+nf+(nf>1?' φάκελοι πήγαν':' φάκελος πήγε')+' στον κάδο του Drive.':'.')+' Η γραμμή του στο Excel αδειάζει στον επόμενο συγχρονισμό.');X.dirty=true}}
 // ---------- sync loop
 function soon(ms){clearTimeout(soon.t);soon.t=setTimeout(tick,ms)}
 async function tick(){if(D.state!=='ok')return;if(D.busy){D.again=true;return}D.busy=true;
@@ -576,11 +588,13 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
  try{if(await xPlanLinks(W))touched=true}catch(e){console.warn('plan/links',e)}
  const add=[...S.sites.values()].filter(s=>s.kind==='custom'&&!W.byCode.has(s.code)&&!X.hold.has(s.code));
  // one-way extras: Drive folder link and visit times
- const vcol=xEnsureCol(W,'Visited at');
+ const vcol=xEnsureCol(W,'Visited at'),pcol=xEnsureCol(W,'Pin position (lat, lng)','pin');
  for(const[code,row]of W.byCode){const s=S.sites.get(code);if(!s)continue;
   const nm=dirOf(s);if(nm&&W.cols.folder){const want='HYPERLINK("'+folderUrl(D.dirs[nm])+'","open folder")';const c=row.cells[W.cols.folder];const f=c&&c.getElementsByTagNameNS(XNS,'f')[0];if(!f||f.textContent!==want){setFormula(W,row,W.cols.folder,want);extra=true}}
-  const vt=visitText(s);if(vcol&&(cellVal(row.cells[vcol],W.SS)||'')!==vt){setCell(W,row,vcol,vt||null);extra=true}}
+  const vt=visitText(s);if(vcol&&(cellVal(row.cells[vcol],W.SS)||'')!==vt){setCell(W,row,vcol,vt||null);extra=true}
+  const pt=s.lat!=null?(+s.lat).toFixed(6)+', '+(+s.lng).toFixed(6):'';if(pcol&&(cellVal(row.cells[pcol],W.SS)||'')!==pt){setCell(W,row,pcol,pt||null);extra=true}}
  X.open=D.lock;
+ try{if(await xDayBack(W,ft))touched=true}catch(e){console.warn('day sheets',e)}
  const DS=daySheets(),dayH=JSON.stringify(DS),dayDo=dayH!==X.dayH;
  const ckDo=window.CK_SCHEMA&&ckH!==X.ckH&&(ckH!=='[]'||[...W.wb.getElementsByTagNameNS(XNS,'sheet')].some(s=>s.getAttribute('name')==='Φύλλα επίσκεψης'));if(window.CK_SCHEMA&&!ckDo)X.ckH=ckH;
  if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length||ckDo||dayDo)&&!X.open){
@@ -593,10 +607,10 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   const cp=W.wb.getElementsByTagNameNS(XNS,'calcPr')[0];if(cp)cp.setAttribute('fullCalcOnLoad','1');
   await zset(W.entry,xser(W.doc));await zset(W.wbE,xser(W.wb));const out=new Uint8Array(await zip(W.zs).arrayBuffer());
   const chk=unzip(out);xparse(await ztext(chk.find(e=>e.name===W.entry.name)));
-  if(!X.backed){try{if(D.mapDir&&!(await children(D.mapDir,'id,name')).some(x=>x.name==='backup '+D.xl.name))await upFile('backup '+D.xl.name,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream')}catch(e){}X.backed=true}
+  {const day=new Date().toISOString().slice(0,10),bn='backup '+day+' '+D.xl.name;if(X.backed!==bn){try{if(D.mapDir&&!(await children(D.mapDir,'id,name')).some(x=>x.name===bn))await upFile(bn,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream');X.backed=bn}catch(e){console.warn('backup',e)}}}
   const r=await putFile(D.xl.id,new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   for(const[code,k,v]of done){(X.base[code]||(X.base[code]={}))[k]=v;if(X.pend[code]){delete X.pend[code][k];if(!Object.keys(X.pend[code]).length)delete X.pend[code]}}
-  if(ckDo)X.ckH=ckH;if(dayDo)X.dayH=dayH;for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
+  if(ckDo)X.ckH=ckH;if(dayDo){X.dayH=dayH;X.dayBase=DS.__base||{}}for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
  else X.mtime=ft;
  X.seen=[...W.byCode.keys()].filter(c=>S.sites.has(c)).concat(add.filter(s=>S.sites.has(s.code)&&W.byCode.has(s.code)).map(s=>s.code));X.seen=[...new Set(X.seen)];X.err='';X.last=new Date();keepLocal();if(touched){refresh();if(S.sel)patchPanel();if(firstRead)toast('Οι αλλαγές από το Excel ήρθαν στον χάρτη')}xUI()}
 // Read-only from the workbook: visit day/stop from the "Visit plan" tab, and each site's Google Maps link
@@ -628,13 +642,29 @@ async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=fa
   if(Object.keys(p).length){save(s.code,p,true);n++}}
  return n>0}
 // One sheet per visit day ("Ημέρα N"), rewritten from the map: everything known about each stop, in visit order
-function daySheets(){const by={};for(const s of S.sites.values()){if(!s.day||s.dropped)continue;(by[s.day]||(by[s.day]=[])).push(s)}
+const DAYK={'Βαθμός':'rating','Διαθέσιμοι όροφοι':'qFloors','Εμβαδόν τ.μ.':'qSurface','Τιμή €':'qPrice','Παράδοση':'qDelivery','Στάθμευση / αποθήκη':'qExtras','Ενεργειακή κλάση':'qEnergy','Τηλέφωνα / επαφές':'contacts','Email':'qEmail','Διαθεσιμότητα επίσκεψης':'qVisit','Μπαλκόνια':'facing','Λέξεις-κλειδιά':'tags','Σημειώσεις':'notes'};
+function daySheets(){const by={},base={};for(const s of S.sites.values()){if(!s.day||s.dropped)continue;(by[s.day]||(by[s.day]=[])).push(s)}
  const H=['Στάση','Κωδικός','Διεύθυνση','Κατάσταση','Βαθμός','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','€/τ.μ.','Παράδοση','Στάθμευση / αποθήκη','Ενεργειακή κλάση','Τηλέφωνα / επαφές','Email','Διαθεσιμότητα επίσκεψης','Μετρό','Μελλοντικό μετρό','Πρόσοψη βλέπει σε','Πίσω όψη βλέπει σε','Μπαλκόνια','Θόρυβος','Ήλιος κρυμμένος','Λέξεις-κλειδιά','Σημειώσεις','Επισκέψεις','Google Maps','Φάκελος Drive'];
  const out={};for(const d of Object.keys(by).sort((a,b)=>a-b)){const rows=[H];
   for(const s of by[d].sort((a,b)=>(a.stop||999)-(b.stop||999))){const r=ppm(s),nm=dirOf(s),gl=gm(s);
    rows.push([s.stop||'',s.code,s.address||'',gr(stat(s)),s.rating||'',s.qFloors||'',s.qSurface||'',s.qPrice||'',r?r.join('–'):'',s.qDelivery||'',s.qExtras||'',s.qEnergy||'',[s.contacts,s.contacts?null:s.phone].filter(Boolean).join(' '),s.qEmail||'',s.qVisit||'',gr(s.metro||''),gr(s.metroFut||''),gr(s.front||''),gr(s.back||''),s.facing||'',gr(s.noise||''),gr(s.sun||''),tagsOf(s).join(', '),s.notes||'',visitText(s),
     gl?{f:'HYPERLINK("'+gl.replace(/"/g,'%22')+'","χάρτης")'}:'',nm&&D.dirs[nm]?{f:'HYPERLINK("'+folderUrl(D.dirs[nm])+'","φάκελος")'}:''])}
-  out['Ημέρα '+d]=rows}return out}
+  out['Ημέρα '+d]=rows}
+ for(const rows of Object.values(out))for(const r of rows.slice(1)){const b={};rows[0].forEach((hh,j)=>{const k=DAYK[hh];if(k)b[k]=xNorm(k,r[j])});base[r[1]]=b}
+ Object.defineProperty(out,'__base',{value:base,enumerable:false});return out}
+// Edits typed into a day sheet are not lost: a cell that differs from what the map last wrote there is taken as your edit
+// (if the workbook was saved after that field last changed on the map) and goes to the map and the Apartments tab.
+async function xDayBack(W,ft){let n=0;for(const sh of W.wb.getElementsByTagNameNS(XNS,'sheet')){const name=sh.getAttribute('name');if(!/^Ημέρα \d+$/.test(name))continue;
+  const S2=await xSheet(W,name);if(!S2)continue;const rows=[...S2.doc.getElementsByTagNameNS(XNS,'row')];if(!rows.length)continue;
+  const hdr={};for(const c of rows[0].getElementsByTagNameNS(XNS,'c'))hdr[cref(c)]=String(cellVal(c,W.SS)??'').trim();const codeCol=+Object.keys(hdr).find(k=>hdr[k]==='Κωδικός');if(!codeCol)continue;
+  for(const r of rows.slice(1)){const cells={};for(const c of r.getElementsByTagNameNS(XNS,'c'))cells[cref(c)]=c;const code=String(cellVal(cells[codeCol],W.SS)??'').trim();const s=S.sites.get(code);if(!s)continue;
+   const B=X.dayBase[code]||{},T=(OV[code]&&OV[code]._t)||{},p={};
+   for(const[col,hh]of Object.entries(hdr)){const k=DAYK[hh];if(!k)continue;const v=xNorm(k,cellVal(cells[col],W.SS));const known=k in B;if(known&&v===B[k])continue;
+    const cur=k==='contacts'?xNorm(k,s.contacts||s.phone):mapVal(s,k);if(v===cur)continue;
+    const et=Date.parse(T[k]||(OV[code]&&OV[code].updated)||0)||0;if(!known&&cur!=null&&ft<=et)continue;if(known&&ft<=et)continue;
+    p[k]=k==='tags'?(v?String(v).split(/\s*,\s*/).filter(Boolean):[]):v}
+   if(Object.keys(p).length){save(code,p);n++}}}
+ if(n)toast('Αλλαγές από τα φύλλα «Ημέρα» ήρθαν στον χάρτη ('+n+' εργοτάξια)');return n>0}
 function visitText(s){return (Array.isArray(s.visits)?s.visits:[]).map(v=>{const a=new Date(v.start);return a.toLocaleDateString('el-GR',{day:'2-digit',month:'2-digit'})+' '+a.toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})+(v.end?'–'+new Date(v.end).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'}):'')}).join('; ')}
 function setFormula(W,row,col,f){setCell(W,row,col,null);const c=row.cells[col];const fe=W.doc.createElementNS(XNS,'f');fe.textContent=f;c.appendChild(fe)}
 function xEnsureCol(W,title,key='visited'){if(W.cols[key])return W.cols[key];const hdr=W.hdr;let max=0,prev=null;for(const c of hdr.getElementsByTagNameNS(XNS,'c')){const n=cref(c);if(String(cellVal(c,W.SS)??'').trim()===title){W.cols[key]=n;return n}if(n>max){max=n;prev=c}}
