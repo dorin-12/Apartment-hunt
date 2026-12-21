@@ -98,6 +98,8 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 #one{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}#one .dot{margin:0}
 #legend div{display:flex;align-items:center;gap:4px;white-space:nowrap}
 #mapbtns{position:absolute;right:10px;top:10px;z-index:500;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#locBar{display:flex;flex-direction:column;align-items:flex-end;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px;max-width:240px}
+#locBtn[aria-pressed=true]{background:#2563eb;color:#fff;border-color:#2563eb}
 #mapbtns button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px}
 #mode{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:600;background:var(--acc);color:#fff;border-radius:8px;padding:8px 12px;font-weight:700;display:none;gap:10px;align-items:center}
 #mode{flex-wrap:wrap;width:min(92%,600px);box-sizing:border-box;justify-content:center}
@@ -152,7 +154,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
  </select>
  <div id="legend"></div>
  </div>
- <div id="mapbtns"><button id="showP" type="button" title="Άνοιγμα πάνελ">« Πάνελ</button><button id="addBtn" type="button">+ Νέο εργοτάξιο</button><button id="fitBtn" type="button">Εμφάνιση όλων</button><select id="baseSel" aria-label="Υπόβαθρο χάρτη" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px;padding:0 6px"><option value="offline">Χάρτης: χωρίς internet</option><option value="streets">Χάρτης: δρόμοι online</option><option value="sat">Χάρτης: δορυφόρος</option></select></div>
+ <div id="mapbtns"><button id="showP" type="button" title="Άνοιγμα πάνελ">« Πάνελ</button><button id="addBtn" type="button">+ Νέο εργοτάξιο</button><button id="locBtn" type="button" aria-pressed="false">📍 Η θέση μου</button><div id="locBar" style="display:none"></div><button id="fitBtn" type="button">Εμφάνιση όλων</button><select id="baseSel" aria-label="Υπόβαθρο χάρτη" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px;padding:0 6px"><option value="offline">Χάρτης: χωρίς internet</option><option value="streets">Χάρτης: δρόμοι online</option><option value="sat">Χάρτης: δορυφόρος</option></select></div>
  <div id="mode"><span id="modeTxt"></span><input id="modePaste" type="search" enterkeyhint="search" placeholder="Διεύθυνση ή συντεταγμένες από Google Maps"><button id="modeGo" type="button">🔍 Αναζήτηση</button><button id="modeGM" type="button" title="Ανοίγει το Google Maps στο ίδιο σημείο">Google Maps ↗</button><button id="modeGPS" type="button" title="Η θέση όπου βρίσκεστε τώρα (GPS)">📍 Είμαι εδώ</button><button id="modeX" type="button">Άκυρο</button><div id="modeRes" style="flex-basis:100%;display:none;flex-direction:column;gap:4px"></div></div>
 </div>
 <aside id="panel">
@@ -937,6 +939,22 @@ function placeAt(m,la,ln,src){
    createSite(doc).catch(e=>{toast('Δεν αποθηκεύτηκε: '+e.message);S.sites.delete(code);upsertMarker({code})});select(code,false);
    soon(800)},fm)})()}}
 map.on('click',e=>{if(!mode)return;const{lat,lng}=e.latlng;const m=mode;endMode();placeAt(m,+lat.toFixed(6),+lng.toFixed(6),'Placed by hand on this map')});
+// My position: live GPS dot with its accuracy circle; from there, add a new site at this spot or open the nearest one
+const LOC={w:null,dot:null,ring:null,fix:null,first:true};
+function locStop(){if(LOC.w!=null)navigator.geolocation.clearWatch(LOC.w);LOC.w=null;for(const k of ['dot','ring'])if(LOC[k]){LOC[k].remove();LOC[k]=null}LOC.fix=null;$('locBtn').setAttribute('aria-pressed','false');$('locBar').style.display='none'}
+function locBarUI(){const b=$('locBar'),f=LOC.fix;if(!f){b.replaceChildren(h('span',{class:'sub',text:'Αναζήτηση θέσης GPS…'}));b.style.display='flex';return}
+ let near=null,dm=1e9;for(const s of S.sites.values()){if(s.lat==null)continue;const d=Math.hypot(s.lat-f.la,(s.lng-f.ln)*Math.cos(f.la*Math.PI/180))*111320;if(d<dm){dm=d;near=s}}
+ b.replaceChildren(h('span',{class:'sub',text:'Ακρίβεια ±'+f.acc+' m'}),
+  near?h('button',{type:'button',text:'Πλησιέστερο: '+near.code+' ('+(dm<1000?Math.round(dm)+' m':(dm/1000).toFixed(1)+' km')+')',on:{click:()=>select(near.code)}}):'',
+  h('button',{type:'button',style:'background:var(--accent,#0b5cad);color:#fff;border-color:transparent',text:'+ Νέο εργοτάξιο εδώ',on:{click:()=>{if(!(S.live&&S.canWrite)){toast('Οι αλλαγές είναι κλειστές.');return}const g=LOC.fix;if(g.acc>30)toast('Ακρίβεια ±'+g.acc+' m: μπορείτε να διορθώσετε τη θέση μετά με «Μετακίνηση πινέζας».');placeAt({m:'add'},g.la,g.ln,'GPS on site (±'+g.acc+' m)')}}}),
+  h('button',{type:'button',text:'Κεντράρισμα',on:{click:()=>map.setView([f.la,f.ln],Math.max(map.getZoom(),18))}}));b.style.display='flex'}
+$('locBtn').addEventListener('click',()=>{if(LOC.w!=null){locStop();return}if(!navigator.geolocation){toast('Η συσκευή δεν δίνει θέση GPS');return}
+ $('locBtn').setAttribute('aria-pressed','true');LOC.first=true;locBarUI();
+ LOC.w=navigator.geolocation.watchPosition(p=>{const la=+p.coords.latitude.toFixed(6),ln=+p.coords.longitude.toFixed(6),acc=Math.round(p.coords.accuracy);LOC.fix={la,ln,acc};
+  if(!LOC.ring){LOC.ring=L.circle([la,ln],{radius:acc,color:'#2563eb',weight:1,fillOpacity:.12,interactive:false}).addTo(map);LOC.dot=L.circleMarker([la,ln],{radius:8,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1,interactive:false}).addTo(map)}
+  else{LOC.ring.setLatLng([la,ln]).setRadius(acc);LOC.dot.setLatLng([la,ln])}LOC.dot.bringToFront();
+  if(LOC.first){LOC.first=false;map.setView([la,ln],Math.max(map.getZoom(),18))}locBarUI()},
+  e=>{toast('Δεν βρέθηκε θέση: '+(e.code===1?'δεν δόθηκε άδεια τοποθεσίας στον browser':e.message));locStop()},{enableHighAccuracy:true,timeout:30000,maximumAge:5000})});
 $('addBtn').addEventListener('click',()=>{if(!(S.live&&S.canWrite)){toast('Οι αλλαγές είναι κλειστές: η online βάση δεν είναι συνδεδεμένη.');return}startMode('add')});
 function fitAll(onlyVisible){const pts=(onlyVisible?visible():[...S.sites.values()].filter(s=>s.lat!=null)).map(s=>[s.lat,s.lng]);if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:17})}
 $('fitBtn').addEventListener('click',()=>fitAll(true));

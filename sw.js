@@ -1,5 +1,5 @@
 // Keeps the app (not your data) available offline. Your data lives only in your Google Drive and this device.
-const C='aptmap-v24';
+const C='aptmap-v25';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','config.js','lib/leaflet.js','lib/leaflet.css','lib/basemap.js','manifest.json','checklist.pdf','lib/checklist-schema.js','lib/pdf-lib.min.js'])));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
