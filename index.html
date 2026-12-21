@@ -350,9 +350,10 @@ function refresh(){for(const s of S.sites.values())upsertMarker(s);legend();if(S
 
 // ---------- Excel sync: the .xlsx inside the Sites folder <-> this map (two-way, Apartments tab)
 const XNS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun blocked',rating:'Rating',notes:'Notes',qFloors:'Floors available',qSurface:'Surface m²',qPrice:'Price €',contacts:'Phones / contacts',qVisit:'Visit availability',qDelivery:'Delivery date',qExtras:'Parking / storage price',qEnergy:'Energy class',qEmail:'Email'},XK=Object.keys(XF);
+const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun blocked',rating:'Rating',notes:'Notes',qFloors:'Floors available',qSurface:'Surface m²',qPrice:'Price €',contacts:'Phones / contacts',qVisit:'Visit availability',qDelivery:'Delivery date',qExtras:'Parking / storage price',qEnergy:'Energy class',qEmail:'Email',back:'Back façade faces',facing:'Balconies face',tags:'Keywords',dropReason:'Drop reason',streetW:'Street width (m)',oppFloors:'Opposite building floors',myFloor:'My floor'},XK=Object.keys(XF);
 // columns the map adds to the Apartments tab when they are missing (at the end of the header row)
-const XADD=['qFloors','qSurface','qPrice','contacts','qVisit','qDelivery','qExtras','qEnergy','qEmail'];
+const XADD=['qFloors','qSurface','qPrice','contacts','qVisit','qDelivery','qExtras','qEnergy','qEmail','back','facing','tags','dropReason','streetW','oppFloors','myFloor'];
+const XNUM=new Set(['streetW','oppFloors','myFloor']);
 const X={del:{},seen:null,hold:new Set(),fh:null,name:'',mtime:-1,base:{},pend:{},rows:new Set(),busy:false,err:'',open:false,none:false,last:null,backed:false,again:false};
 const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(b){let c=~0;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return (~c)>>>0}
@@ -386,7 +387,7 @@ async function xOpen(buf){const zs=unzip(buf),get=n=>zs.find(e=>e.name===n);
  const hr=+hdr.getAttribute('r'),byCode=new Map();let last=hr,lastRow=null;
  for(const r of rows){const rn=+r.getAttribute('r');if(rn<=hr)continue;const cells={};for(const c of r.getElementsByTagNameNS(XNS,'c'))cells[cref(c)]=c;const code=cellVal(cells[cols.code],SS);if(code!=null&&String(code).trim()){const o={r,rn,cells};byCode.set(String(code).trim(),o);if(rn>last){last=rn;lastRow=o}}}
  return{zs,wbE,wb,entry,doc,SS,cols,byCode,last,lastRow,hdr}}
-function xNorm(k,v){if(v==null||v==='')return null;if(k==='rating'){const n=parseInt(v);return n>=1&&n<=5?n:null}return String(v)}
+function xNorm(k,v){if(v==null||v==='')return null;if(k==='rating'){const n=parseInt(v);return n>=1&&n<=5?n:null}if(XNUM.has(k)){const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null}if(k==='tags'){const t=(Array.isArray(v)?v:String(v).split(/\s*[,;]\s*/)).map(x=>String(x).trim()).filter(Boolean);return t.length?t.join(', '):null}return String(v)}
 function mapVal(s,k){return xNorm(k,k==='status'?stat(s):s[k])}
 function setCell(W,row,col,val){let c=row.cells[col];
  if(!c){c=W.doc.createElementNS(XNS,'c');c.setAttribute('r',colS(col)+row.rn);const after=[...row.r.getElementsByTagNameNS(XNS,'c')].find(x=>cref(x)>col);row.r.insertBefore(c,after||null);row.cells[col]=c}
@@ -580,8 +581,10 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   const nm=dirOf(s);if(nm&&W.cols.folder){const want='HYPERLINK("'+folderUrl(D.dirs[nm])+'","open folder")';const c=row.cells[W.cols.folder];const f=c&&c.getElementsByTagNameNS(XNS,'f')[0];if(!f||f.textContent!==want){setFormula(W,row,W.cols.folder,want);extra=true}}
   const vt=visitText(s);if(vcol&&(cellVal(row.cells[vcol],W.SS)||'')!==vt){setCell(W,row,vcol,vt||null);extra=true}}
  X.open=D.lock;
+ const DS=daySheets(),dayH=JSON.stringify(DS),dayDo=dayH!==X.dayH;
  const ckDo=window.CK_SCHEMA&&ckH!==X.ckH&&(ckH!=='[]'||[...W.wb.getElementsByTagNameNS(XNS,'sheet')].some(s=>s.getAttribute('name')==='Φύλλα επίσκεψης'));if(window.CK_SCHEMA&&!ckDo)X.ckH=ckH;
- if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length||ckDo)&&!X.open){
+ if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length||ckDo||dayDo)&&!X.open){
+  if(dayDo)for(const[nm,rows]of Object.entries(DS))await xPutSheet(W,nm,sheetXml(rows,[6,9,28,12,7,14,11,14,9,13,16,10,24,22,20,22,26,16,16,10,10,10,18,40,22,10,10]));
   if(ckDo){const d=ckSheetData();await xPutSheet(W,'Φύλλα επίσκεψης',sheetXml(d.a,[10,30,14]));await xPutSheet(W,'Διαμερίσματα',sheetXml(d.u,[10,30,9,11,11,6,6,12,14,13,10,30]))}
   for(const[,row]of delRows)for(const c of Object.values(row.cells)){while(c.firstChild)c.removeChild(c.firstChild);c.removeAttribute('t')}
   for(const s of add){const row=addRow(W,s);const P=X.pend[s.code]||(X.pend[s.code]={});X.base[s.code]={};for(const k of XK){const mv=mapVal(s,k);if(mv!=null&&!(k in P))P[k]={v:mv,t:Date.now()}}
@@ -593,7 +596,7 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   if(!X.backed){try{if(D.mapDir&&!(await children(D.mapDir,'id,name')).some(x=>x.name==='backup '+D.xl.name))await upFile('backup '+D.xl.name,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream')}catch(e){}X.backed=true}
   const r=await putFile(D.xl.id,new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   for(const[code,k,v]of done){(X.base[code]||(X.base[code]={}))[k]=v;if(X.pend[code]){delete X.pend[code][k];if(!Object.keys(X.pend[code]).length)delete X.pend[code]}}
-  if(ckDo)X.ckH=ckH;for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
+  if(ckDo)X.ckH=ckH;if(dayDo)X.dayH=dayH;for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
  else X.mtime=ft;
  X.seen=[...W.byCode.keys()].filter(c=>S.sites.has(c)).concat(add.filter(s=>S.sites.has(s.code)&&W.byCode.has(s.code)).map(s=>s.code));X.seen=[...new Set(X.seen)];X.err='';X.last=new Date();keepLocal();if(touched){refresh();if(S.sel)patchPanel();if(firstRead)toast('Οι αλλαγές από το Excel ήρθαν στον χάρτη')}xUI()}
 // Read-only from the workbook: visit day/stop from the "Visit plan" tab, and each site's Google Maps link
@@ -624,6 +627,14 @@ async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=fa
   if(u&&u!==s.gmLink){p.gmLink=u;const q=parseLoc(u);if(q&&(s.lat==null||Math.hypot(q.la-s.lat,(q.ln-s.lng)*0.79)*111320>3)){p.lat=q.la;p.lng=q.ln;p.locSrc='Google Maps link in Excel';p.approx=false}}
   if(Object.keys(p).length){save(s.code,p,true);n++}}
  return n>0}
+// One sheet per visit day ("Ημέρα N"), rewritten from the map: everything known about each stop, in visit order
+function daySheets(){const by={};for(const s of S.sites.values()){if(!s.day||s.dropped)continue;(by[s.day]||(by[s.day]=[])).push(s)}
+ const H=['Στάση','Κωδικός','Διεύθυνση','Κατάσταση','Βαθμός','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','€/τ.μ.','Παράδοση','Στάθμευση / αποθήκη','Ενεργειακή κλάση','Τηλέφωνα / επαφές','Email','Διαθεσιμότητα επίσκεψης','Μετρό','Μελλοντικό μετρό','Πρόσοψη βλέπει σε','Πίσω όψη βλέπει σε','Μπαλκόνια','Θόρυβος','Ήλιος κρυμμένος','Λέξεις-κλειδιά','Σημειώσεις','Επισκέψεις','Google Maps','Φάκελος Drive'];
+ const out={};for(const d of Object.keys(by).sort((a,b)=>a-b)){const rows=[H];
+  for(const s of by[d].sort((a,b)=>(a.stop||999)-(b.stop||999))){const r=ppm(s),nm=dirOf(s),gl=gm(s);
+   rows.push([s.stop||'',s.code,s.address||'',gr(stat(s)),s.rating||'',s.qFloors||'',s.qSurface||'',s.qPrice||'',r?r.join('–'):'',s.qDelivery||'',s.qExtras||'',s.qEnergy||'',[s.contacts,s.contacts?null:s.phone].filter(Boolean).join(' '),s.qEmail||'',s.qVisit||'',gr(s.metro||''),gr(s.metroFut||''),gr(s.front||''),gr(s.back||''),s.facing||'',gr(s.noise||''),gr(s.sun||''),tagsOf(s).join(', '),s.notes||'',visitText(s),
+    gl?{f:'HYPERLINK("'+gl.replace(/"/g,'%22')+'","χάρτης")'}:'',nm&&D.dirs[nm]?{f:'HYPERLINK("'+folderUrl(D.dirs[nm])+'","φάκελος")'}:''])}
+  out['Ημέρα '+d]=rows}return out}
 function visitText(s){return (Array.isArray(s.visits)?s.visits:[]).map(v=>{const a=new Date(v.start);return a.toLocaleDateString('el-GR',{day:'2-digit',month:'2-digit'})+' '+a.toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})+(v.end?'–'+new Date(v.end).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'}):'')}).join('; ')}
 function setFormula(W,row,col,f){setCell(W,row,col,null);const c=row.cells[col];const fe=W.doc.createElementNS(XNS,'f');fe.textContent=f;c.appendChild(fe)}
 function xEnsureCol(W,title,key='visited'){if(W.cols[key])return W.cols[key];const hdr=W.hdr;let max=0,prev=null;for(const c of hdr.getElementsByTagNameNS(XNS,'c')){const n=cref(c);if(String(cellVal(c,W.SS)??'').trim()===title){W.cols[key]=n;return n}if(n>max){max=n;prev=c}}
@@ -639,7 +650,7 @@ function xUI(){const el=$('xst');if(!el)return;if(D.state!=='ok'){el.textContent
  else txt='Excel ✓'+(X.last?' ('+X.last.toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})+')':'');
  el.textContent=txt;el.title=X.name||'';el.style.color=warn?'var(--red,#d7263d)':'';el.style.fontWeight=warn?'700':'';oneUI()}
 function xMark(code,patch){if(!XK.some(k=>k in patch)&&!('visits' in patch))return;X.dirty=true;const s=S.sites.get(code);if(!s)return;if(!XK.some(k=>k in patch))return;const P=X.pend[code]||(X.pend[code]={});for(const k of XK)if(k in patch||(k==='status'&&'dropped' in patch))P[k]={v:mapVal(s,k),t:Date.now()}}
-function applyX(code,patch){const p={...patch};if('status' in p){p.status=p.status||'To visit';p.dropped=p.status==='Dropped'}save(code,p,true)}
+function applyX(code,patch){const p={...patch};if('tags' in p)p.tags=p.tags?String(p.tags).split(/\s*,\s*/).filter(Boolean):[];if('status' in p){p.status=p.status||'To visit';p.dropped=p.status==='Dropped'}save(code,p,true)}
 // Area of a new pin: postal code in the address wins; otherwise the 5 nearest sites vote; far from every site = another area
 function guessArea(la,ln,addr){const tk=(addr||'').match(/\b(\d{3})\s?(\d{2})\b/);if(tk){const z=tk[1]+tk[2];if(/^1423\d$/.test(z))return'NI';if(/^1412\d$/.test(z))return'IR';return'OT'}
  const near=[...S.sites.values()].filter(s=>s.lat!=null&&/^(NI|IR)-/.test(s.code)).map(s=>[(s.lat-la)**2+((s.lng-ln)*Math.cos(la*Math.PI/180))**2,s.code.slice(0,2)]).sort((a,b)=>a[0]-b[0]).slice(0,5);
