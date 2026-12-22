@@ -422,7 +422,7 @@ const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun bl
 // columns the map adds to the Apartments tab when they are missing (at the end of the header row)
 const XADD=['qFloors','qSurface','qPrice','contacts','qCompany','qVisit','qDelivery','qExtras','qEnergy','qEmail','back','facing','tags','dropReason','streetW','oppFloors','myFloor'];
 const XNUM=new Set(['streetW','oppFloors','myFloor']);
-const X={dayBase:{},del:{},seen:null,hold:new Set(),fh:null,name:'',mtime:-1,base:{},pend:{},rows:new Set(),busy:false,err:'',open:false,none:false,last:null,backed:false,again:false};
+const X={dayBase:{},dictBase:{},dictExtra:[],del:{},seen:null,hold:new Set(),fh:null,name:'',mtime:-1,base:{},pend:{},rows:new Set(),busy:false,err:'',open:false,none:false,last:null,backed:false,again:false};
 const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(b){let c=~0;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return (~c)>>>0}
 async function zpipe(b,s){return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer())}
@@ -529,7 +529,7 @@ async function getBytes(id){return new Uint8Array(await (await api('files/'+id+'
 const folderUrl=id=>'https://drive.google.com/drive/folders/'+id;
 // ---------- start
 async function boot(){folderUI();loadBase();pump().catch(()=>{});
- try{const r=JSON.parse(localStorage.getItem(LS)||'null');if(r&&r.sites)OV=r.sites;if(r&&r.excel){X.base=r.excel.base||{};X.pend=r.excel.pend||{};X.del=r.excel.del||{};X.seen=r.excel.seen||null;X.dayBase=r.excel.dayBase||{}}if(r&&r.seed)window.SITES=r.seed;LOCALDIRTY=!!(r&&r.dirty)}catch(e){}
+ try{const r=JSON.parse(localStorage.getItem(LS)||'null');if(r&&r.sites)OV=r.sites;if(r&&r.excel){X.base=r.excel.base||{};X.pend=r.excel.pend||{};X.del=r.excel.del||{};X.seen=r.excel.seen||null;X.dayBase=r.excel.dayBase||{};X.dictBase=r.excel.dictBase||{}}if(r&&r.seed)window.SITES=r.seed;LOCALDIRTY=!!(r&&r.dirty)}catch(e){}
  applyOV();refresh();fitAll();
  try{const t=JSON.parse(sessionStorage.getItem('aptmap-tok')||'null');if(t&&t.e>Date.now()){D.tok=t.t;D.exp=t.e}}catch(e){}
  if(D.tok)await connect();else{D.state=CLIENT_ID?'signin':'config';statusUI()}}
@@ -552,8 +552,8 @@ async function scanRoot(){const ch=await children(D.root,'id,name,mimeType,modif
  xls.sort((a,b)=>Date.parse(b.modifiedTime)-Date.parse(a.modifiedTime));D.xl=xls[0]||null;D.xlCount=xls.length;
  D.lock=!!(D.xl&&ch.some(f=>f.name==='~$'+D.xl.name));return ch}
 // ---------- your edits: sites-data.json in the Sites folder (the same file "Open map.html" uses on the PC)
-function payload(){return JSON.stringify({app:'apartment-sites-map',savedAt:new Date().toISOString(),sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen,dayBase:X.dayBase}},null,1)}
-function keepLocal(){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen,dayBase:X.dayBase},seed:window.SITES,dirty:LOCALDIRTY}))}catch(e){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen,dayBase:X.dayBase},dirty:LOCALDIRTY}))}catch(e2){}}}
+function payload(){return JSON.stringify({app:'apartment-sites-map',savedAt:new Date().toISOString(),sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen,dayBase:X.dayBase,dictBase:X.dictBase}},null,1)}
+function keepLocal(){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen,dayBase:X.dayBase,dictBase:X.dictBase},seed:window.SITES,dirty:LOCALDIRTY}))}catch(e){try{localStorage.setItem(LS,JSON.stringify({sites:OV,excel:{base:X.base,pend:X.pend,del:X.del,seen:X.seen,dayBase:X.dayBase,dictBase:X.dictBase},dirty:LOCALDIRTY}))}catch(e2){}}}
 // Two devices edited the same site: keep the newest value of EACH field (per-field edit times in _t), so an edit
 // on the tablet and another on the PC never overwrite each other. A deletion still wins only if it is newer.
 const sj=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x);
@@ -665,12 +665,14 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   const pt=s.lat!=null?(+s.lat).toFixed(6)+', '+(+s.lng).toFixed(6):'';if(pcol&&(cellVal(row.cells[pcol],W.SS)||'')!==pt){setCell(W,row,pcol,pt||null);extra=true}}
  X.open=D.lock;
  try{if(await xDayBack(W,ft))touched=true}catch(e){console.warn('day sheets',e)}
+ try{if(await xDictBack(W,ft))touched=true}catch(e){console.warn('phones',e)}
  const DS=daySheets(),dayH=JSON.stringify(DS),dayDo=dayH!==X.dayH;
- const bRows=builderSheet(),bH=JSON.stringify(bRows),bDo=bH!==X.bH;
+ const BS=builderSheet(),PS=phoneSheet(),bH=JSON.stringify([BS.rows,PS.rows]),bDo=bH!==X.bH,oldTab=[...W.wb.getElementsByTagNameNS(XNS,'sheet')].some(x=>x.getAttribute('name')==='Look further');
  const ckDo=window.CK_SCHEMA&&ckH!==X.ckH&&(ckH!=='[]'||[...W.wb.getElementsByTagNameNS(XNS,'sheet')].some(s=>s.getAttribute('name')==='Φύλλα επίσκεψης'));if(window.CK_SCHEMA&&!ckDo)X.ckH=ckH;
- if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length||ckDo||dayDo||bDo)&&!X.open){
+ if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length||ckDo||dayDo||bDo||oldTab)&&!X.open){
   if(dayDo)for(const[nm,rows]of Object.entries(DS))await xPutSheet(W,nm,sheetXml(rows,[6,9,28,12,7,14,11,14,9,13,16,10,24,22,20,22,26,16,16,10,10,10,18,40,22,10,10]));
-  if(bDo)await xPutSheet(W,'Κατασκευαστές',sheetXml(bRows,[26,24,24,10,9,32,16,14,12,12,14,44,16,60,34]));
+  if(bDo){const st=await xStyles(W);await xPutSheet(W,TELTAB,sheetXml(PS.rows,[18,24,26,22,46,46,34,44],(r,i)=>st[i?PS.sty(r):'head']));await xPutSheet(W,'Κατασκευαστές',sheetXml(BS.rows,[24,22,24,9,30,16,8,13,12,12,11,13,44,26,40,22,18,11,24,30,16,16,12,11,12,18,10,10,44,46,34],(r,i)=>st[i?BS.sty(r):'head']))}
+  if(oldTab){if(D.mapDir&&!X.oldBk){await upFile('backup before merging Look further '+D.xl.name,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream');X.oldBk=true}await xDropSheet(W,'Look further')}
   if(ckDo){const d=ckSheetData();await xPutSheet(W,'Φύλλα επίσκεψης',sheetXml(d.a,[10,30,14]));await xPutSheet(W,'Διαμερίσματα',sheetXml(d.u,[10,30,9,11,11,6,6,12,14,13,10,30]))}
   for(const[,row]of delRows)for(const c of Object.values(row.cells)){while(c.firstChild)c.removeChild(c.firstChild);c.removeAttribute('t')}
   for(const s of add){const row=addRow(W,s);const P=X.pend[s.code]||(X.pend[s.code]={});X.base[s.code]={};for(const k of XK){const mv=mapVal(s,k);if(mv!=null&&!(k in P))P[k]={v:mv,t:Date.now()}}
@@ -683,7 +685,7 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   {const day=new Date().toISOString().slice(0,10),bn='backup '+day+' '+D.xl.name;if(X.backed!==bn){try{if(D.mapDir&&!(await children(D.mapDir,'id,name')).some(x=>x.name===bn))await upFile(bn,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream');X.backed=bn}catch(e){console.warn('backup',e)}}}
   const r=await putFile(D.xl.id,new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   for(const[code,k,v]of done){(X.base[code]||(X.base[code]={}))[k]=v;if(X.pend[code]){delete X.pend[code][k];if(!Object.keys(X.pend[code]).length)delete X.pend[code]}}
-  if(ckDo)X.ckH=ckH;if(bDo)X.bH=bH;if(dayDo){X.dayH=dayH;X.dayBase=DS.__base||{}}for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
+  if(ckDo)X.ckH=ckH;if(bDo){X.bH=bH;X.dictBase=PS.base}if(dayDo){X.dayH=dayH;X.dayBase=DS.__base||{}}for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
  else X.mtime=ft;
  X.seen=[...W.byCode.keys()].filter(c=>S.sites.has(c)).concat(add.filter(s=>S.sites.has(s.code)&&W.byCode.has(s.code)).map(s=>s.code));X.seen=[...new Set(X.seen)];X.err='';X.last=new Date();keepLocal();if(touched){refresh();if(S.sel)patchPanel();if(firstRead)toast('Οι αλλαγές από το Excel ήρθαν στον χάρτη')}xUI()}
 // Read-only from the workbook: visit day/stop from the "Visit plan" tab, and each site's Google Maps link
@@ -833,13 +835,32 @@ function ckSheetData(){const cols=ckCols();const a=[['Κωδικός','Διεύ�
   a.push([s.code,s.address||'',{f:'HYPERLINK("https://drive.google.com/file/d/'+s.ck.file+'/view","'+new Date(s.ck.mod).toLocaleDateString('el-GR')+'")'},...cols.map(c=>ckText(v,c))]);
   for(const x of v.units||[])u.push([s.code,s.address||'',...unitRow(x)])}
  return{a,u}}
-function sheetXml(rows,widths){const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
- const body=rows.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{const ref=colS(j+1)+(i+1);if(v===''||v==null)return '';if(typeof v==='number')return '<c r="'+ref+'"><v>'+v+'</v></c>';if(typeof v==='object')return '<c r="'+ref+'" t="str"><f>'+esc(v.f)+'</f></c>';return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>'}).join('')+'</row>').join('');
+function sheetXml(rows,widths,sty){const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+ const body=rows.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{const ref=colS(j+1)+(i+1);const S1=sty?' s="'+sty(r,i)+'"':'';if(v===''||v==null)return sty?'<c r="'+ref+'"'+S1+'/>':'';if(typeof v==='number')return '<c r="'+ref+'"'+S1+'><v>'+v+'</v></c>';if(typeof v==='object')return '<c r="'+ref+'"'+S1+' t="str"><f>'+esc(v.f)+'</f></c>';return '<c r="'+ref+'"'+S1+' t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>'}).join('')+'</row>').join('');
  const last=colS(Math.max(1,rows[0].length))+Math.max(1,rows.length);
  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<worksheet xmlns="'+XNS+'" xmlns:r="'+RNS+'"><dimension ref="A1:'+last+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>'+rows[0].map((_,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+(widths[j]||22)+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A1:'+last+'"/></worksheet>'}
+// cell looks for the two builder tabs, added to the workbook's styles when missing: header, plain, several sites (blue), shortlisted (green), needs attention (yellow)
+async function xStyles(W){const e=W.zs.find(x=>x.name==='xl/styles.xml'),d=xparse(await ztext(e)),one=t=>d.getElementsByTagNameNS(XNS,t)[0],mk=(t,a={})=>{const x=d.createElementNS(XNS,t);for(const[k,v]of Object.entries(a))x.setAttribute(k,v);return x};
+ const add=(p,x)=>{p.appendChild(x);const n=[...p.children].length;p.setAttribute('count',n);return n-1},fonts=one('fonts'),fills=one('fills'),xfs=one('cellXfs'),out={};
+ for(const[k,rgb]of Object.entries({head:'FF1F3865',body:'',multi:'FFDCEBFB',star:'FFDDF3E1',warn:'FFFFF4CF'})){
+  let fill=0;if(rgb){fill=[...fills.children].findIndex(f=>f.getElementsByTagNameNS(XNS,'fgColor')[0]?.getAttribute('rgb')===rgb);if(fill<0){const f=mk('fill'),pf=mk('patternFill',{patternType:'solid'});pf.append(mk('fgColor',{rgb}),mk('bgColor',{indexed:64}));f.append(pf);fill=add(fills,f)}}
+  let xf=[...xfs.children].findIndex(x=>+x.getAttribute('fillId')===fill&&(x.getAttribute('numFmtId')||'0')==='0'&&(x.getAttribute('borderId')||'0')==='0'&&(k==='head'||(x.getAttribute('fontId')||'0')==='0')&&x.getElementsByTagNameNS(XNS,'alignment')[0]?.getAttribute('wrapText')==='1'&&x.getElementsByTagNameNS(XNS,'alignment')[0]?.getAttribute('vertical')==='top');
+  if(xf<0){let font=0;if(k==='head'){const f=mk('font');f.append(mk('b'),mk('sz',{val:11}),mk('color',{rgb:'FFFFFFFF'}),mk('name',{val:'Calibri'}),mk('family',{val:2}));font=add(fonts,f)}
+   const x=mk('xf',{numFmtId:0,fontId:font,fillId:fill,borderId:0,xfId:0,applyFont:1,applyFill:1,applyAlignment:1});x.append(mk('alignment',{vertical:'top',wrapText:1}));xf=add(xfs,x)}
+  out[k]=xf}
+ await zset(e,xser(d));return out}
+// remove a tab and everything that points to it
+async function xDropSheet(W,name){const all=[...W.wb.getElementsByTagNameNS(XNS,'sheet')],i=all.findIndex(s=>s.getAttribute('name')===name);if(i<0||all.length<2)return;const rid=all[i].getAttributeNS(RNS,'id'),get=n=>W.zs.find(e=>e.name===n);
+ const relE=get('xl/_rels/workbook.xml.rels'),rels=xparse(await ztext(relE)),rel=[...rels.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===rid),tg=rel.getAttribute('Target'),path=tg.startsWith('/')?tg.slice(1):'xl/'+tg.replace(/^\.\//,'');
+ rel.remove();await zset(relE,xser(rels));all[i].remove();const ctE=get('[Content_Types].xml'),ct=xparse(await ztext(ctE));for(const o of [...ct.getElementsByTagName('Override')])if(o.getAttribute('PartName')==='/'+path)o.remove();await zset(ctE,xser(ct));
+ const rp=path.replace(/([^/]+)$/,'_rels/$1.rels');for(const n of [path,rp]){const k=W.zs.findIndex(e=>e.name===n);if(k>=0)W.zs.splice(k,1)}
+ for(const dn of [...W.wb.getElementsByTagNameNS(XNS,'definedName')]){const l=dn.getAttribute('localSheetId');if(l==null)continue;if(+l===i)dn.remove();else if(+l>i)dn.setAttribute('localSheetId',+l-1)}
+ for(const v of W.wb.getElementsByTagNameNS(XNS,'workbookView'))for(const a of ['activeTab','firstSheet']){const t=v.getAttribute(a);if(t!=null&&+t>=i)v.setAttribute(a,+t===i?0:+t-1)}}
 async function xPutSheet(W,name,xml){const get=n=>W.zs.find(e=>e.name===n);const sh=[...W.wb.getElementsByTagNameNS(XNS,'sheet')].find(s=>s.getAttribute('name')===name);
  const relE=get('xl/_rels/workbook.xml.rels'),rels=xparse(await ztext(relE));
- if(sh){const rid=sh.getAttributeNS(RNS,'id');const rel=[...rels.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===rid);const tg=rel.getAttribute('Target');const path=tg.startsWith('/')?tg.slice(1):'xl/'+tg.replace(/^\.\//,'');let e=get(path);if(!e){e={name:path};W.zs.push(e)}await zset(e,xml);return}
+ if(sh){const rid=sh.getAttributeNS(RNS,'id');const rel=[...rels.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===rid);const tg=rel.getAttribute('Target');const path=tg.startsWith('/')?tg.slice(1):'xl/'+tg.replace(/^\.\//,'');let e=get(path);if(!e){e={name:path};W.zs.push(e)}await zset(e,xml);
+  // Excel keeps the filter range a second time in the workbook part: keep the two equal when the tab grows or shrinks
+  const ix=[...W.wb.getElementsByTagNameNS(XNS,'sheet')].indexOf(sh),fr=/<autoFilter ref="([^"]+)"/.exec(xml);for(const dn of W.wb.getElementsByTagNameNS(XNS,'definedName'))if(fr&&dn.getAttribute('name')==='_xlnm._FilterDatabase'&&+dn.getAttribute('localSheetId')===ix)dn.textContent="'"+name+"'!"+fr[1].replace(/([A-Z]+)(\d+)/g,'$$$1$$$2');return}
  let n=1;while(get('xl/worksheets/sheet'+n+'.xml'))n++;const path='xl/worksheets/sheet'+n+'.xml';const e={name:path};await zset(e,xml);W.zs.push(e);
  let rid='rIdAm'+n;const R=rels.documentElement;const nr=rels.createElementNS(R.namespaceURI,'Relationship');nr.setAttribute('Id',rid);nr.setAttribute('Type','http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet');nr.setAttribute('Target','worksheets/sheet'+n+'.xml');R.appendChild(nr);await zset(relE,xser(rels));
  const shs=W.wb.getElementsByTagNameNS(XNS,'sheets')[0];let max=0;for(const s of shs.getElementsByTagNameNS(XNS,'sheet'))max=Math.max(max,+s.getAttribute('sheetId'));
@@ -933,13 +954,15 @@ const codeIn=t=>[...String(t||'').toUpperCase().replace(/Ν/g,'N').replace(/Ι/g
 const emailsIn=t=>(String(t||'').match(/[^\s,;:<>()\/]+@[^\s,;:<>()\/]+\.[a-z]{2,}/gi)||[]).map(x=>x.toLowerCase());
 const teeOf=s=>[...new Set([s.engineer,...(s.permits||[]).map(p=>p.engineer)].map(e=>(/TEE[:\s]*(\d+)/.exec(e||'')||[])[1]).filter(Boolean))];
 const coKey=t=>{const k=String(t||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f.]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/ (ΚΑΙ )?ΣΙΑ(?= |$)/g,' ').replace(/( (ΑΕ|ΟΕ|ΕΕ|ΕΠΕ|ΙΚΕ|ΜΕΠΕ|ΑΤΕ|LTD|SA|OE|AE|IKE))+\s*$/,'').replace(/\s+/g,' ').trim();return k.length>1?'co:'+k:''};
+function nameOf(r){for(const l of r.raw.split('\n')){if(!/\d{7}|@/.test(l.replace(/[\s-]/g,''))&&!r.em)continue;
+  const t=l.replace(/\S+@\S+/g,' ').replace(/[+\d][\d\s-]{5,}/g,' ').replace(/(?<!\p{L})\p{L}{2,3}[\s-]?\d{1,3}(?!\d)/gu,' ').replace(/[\/,()]+/g,' ').replace(/\s+/g,' ').replace(/^[\s:.–-]+|[\s:.–-]+$/g,'');if(/\p{L}{3}/u.test(t)&&t.length<=40)return t}return ''}
+const telKey=x=>x.replace(/[\s-]/g,'').replace(/^\+30/,'');
 function contactOf(s){const own=[s.contacts,s.phone].filter(Boolean).join('\n');
  const ph=[...new Set(phones(own+'\n'+(s.notes||'')).map(x=>x.replace(/^\+30/,'')))],em=[...new Set(emailsIn(own+' '+(s.qEmail||'')))];
  // digit runs that look like a phone number but have the wrong length
  const bad=(own.match(/(?:\+30[\s-]?)?\d(?:[\s-]?\d){6,}/g)||[]).map(x=>x.replace(/[\s-]/g,'')).filter(x=>!phones(x).length);
  // names: the text next to each number or email, one per person (a person = one contact row)
- const names=[];for(const r of consOf(s))for(const l of r.raw.split('\n')){if(!/\d{7}|@/.test(l.replace(/[\s-]/g,''))&&!r.em)continue;
-  const t=l.replace(/\S+@\S+/g,' ').replace(/[+\d][\d\s-]{5,}/g,' ').replace(/(?<!\p{L})\p{L}{2,3}[\s-]?\d{1,3}(?!\d)/gu,' ').replace(/[\/,()]+/g,' ').replace(/\s+/g,' ').replace(/^[\s:.–-]+|[\s:.–-]+$/g,'');if(/\p{L}{3}/u.test(t)&&t.length<=40){names.push(t);break}}
+ const names=[];for(const r of consOf(s)){const t=nameOf(r);if(t)names.push(t)}
  return{ph,em,bad,names,co:String(s.qCompany||'').trim(),coK:coKey(s.qCompany),ref:codeIn(s.contacts).filter(c=>c!==s.code)}}
 function builders(){const info=new Map(),par=new Map(),find=x=>{while(par.get(x)!==x)x=par.get(x);return x},join=(a,b)=>{for(const x of [a,b])if(!par.has(x))par.set(x,x);par.set(find(a),find(b))};
  for(const s of S.sites.values()){const c=contactOf(s);if(!(c.ph.length||c.em.length||c.bad.length||c.ref.length||c.coK))continue;info.set(s.code,c);join(s.code,s.code);for(const k of [...c.ph,...c.em,...c.ref,c.coK].filter(Boolean))join(s.code,k)}
@@ -962,13 +985,55 @@ function builderBox(s){const g=builders().find(x=>x.sites.includes(s)),mates=g?g
  return [c.bad.length?h('p',{class:'note',style:'margin:8px 0 0'},'⚠ Ελέγξτε τον αριθμό '+c.bad.join(', ')+': ένα ελληνικό τηλέφωνο έχει 10 ψηφία.'):'',
   mates.length?h('div',{class:'bbox',id:'bSame'},h('b',{text:'👷 Ίδιος κατασκευαστής'+(g.name?': '+g.name:'')}),...mates.map(siteLink),h('button',{type:'button',class:'btn',style:'margin-top:8px',text:'Δείξε τα στον χάρτη',on:{click:()=>fitCodes([s,...mates])}})):'',
   eng.length?h('details',{id:'bEng'},h('summary',{class:'sub',text:'Ίδιος μηχανικός στην άδεια ('+eng.length+'): ένδειξη, όχι βέβαιο'}),...eng.map(siteLink)):'']}
-// Excel tab "Κατασκευαστές", rewritten from the map: a row per site, grouped by builder, then the visited sites with no contact yet
-function builderSheet(){const H=['Κατασκευαστής / επαφή','Εταιρεία','Τηλέφωνα / email','Πόσα εργοτάξια','Κωδικός','Διεύθυνση','Κατάσταση','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','Παράδοση','Σημειώσεις','Λάθος αριθμός;','Ίδιος μηχανικός στην άδεια (ένδειξη, όχι βέβαιο)','Αυτόματο φύλλο: οι αλλαγές γράφονται στον χάρτη ή στο Apartments'];
- const rows=[H],line=(a,co,b,n,s,g)=>rows.push([a,co,b,n,s.code,s.address||'',gr(stat(s)),s.qFloors||'',s.qSurface||'',s.qPrice||'',s.qDelivery||'',s.notes||'',contactOf(s).bad.join(', '),
-   sameEngineer(s,g).map(o=>{const c=contactOf(o),w=[...c.names,...c.ph].filter(Boolean).join(' ');return o.code+' '+(o.address||'')+(w?' ('+w+')':'')}).join('; '),'']);
- const seen=new Set();for(const g of builders())for(const s of g.sites){seen.add(s);line(g.names.join(' / ')||'(χωρίς όνομα)',g.co,[...g.ph,...g.em].join(', '),g.sites.length,s,g.sites)}
- for(const s of [...S.sites.values()].filter(s=>!seen.has(s)&&['Visited','Shortlisted'].includes(stat(s))).sort((a,b)=>a.code.localeCompare(b.code)))line('— λείπει επαφή —','','','',s,[]);
- return rows}
+// Excel tab "Τηλέφωνα": the phone dictionary. A row per phone number (or email), with every site where it is written,
+// dropped sites too. Matching is by digits only, never by name.
+function phoneBook(){const m=new Map(),grp=new Map();for(const g of builders())for(const s of g.sites)grp.set(s.code,g);
+ for(const s of [...S.sites.values()].sort((a,b)=>(!!a.dropped)-(!!b.dropped)||a.code.localeCompare(b.code))){const c=contactOf(s),R=consOf(s);
+  for(const k of new Set([...c.ph,...c.em,...c.bad])){if(!m.has(k))m.set(k,{key:k,bad:c.bad.includes(k),names:[],cos:[],sites:[]});const e=m.get(k);e.sites.push(s);
+   const r=R.find(r=>phones(r.raw).map(telKey).includes(k)||emailsIn(r.em+' '+r.raw).includes(k)||e.bad&&r.raw.replace(/[\s-]/g,'').includes(k)),n=r&&nameOf(r);
+   if(n&&!e.names.some(x=>x.toLowerCase()===n.toLowerCase()))e.names.push(n);if(c.co&&!e.cos.some(x=>coKey(x)===c.coK))e.cos.push(c.co)}}
+ for(const e of m.values()){e.name=e.names.join(' / ');e.co=e.cos.join(' / ');e.codes=e.sites.map(s=>s.code);e.all=(grp.get(e.codes[0])||{sites:e.sites}).sites}
+ return [...m.values()].sort((a,b)=>b.all.length-a.all.length||(!a.name)-(!b.name)||a.name.localeCompare(b.name,'el')||a.codes[0].localeCompare(b.codes[0])||a.key.localeCompare(b.key))}
+const TELTAB='Τηλέφωνα',TELH=['Τηλέφωνο / email','Όνομα','Εταιρεία','Κωδικοί εργοταξίων','Εργοτάξια με αυτό το τηλέφωνο','Όλα τα εργοτάξια του ίδιου κατασκευαστή','Έλεγχος','Γράψτε εδώ όνομα, εταιρεία ή κι άλλον κωδικό και περνούν στον χάρτη. Διαγραφή τηλεφώνου: στην καρτέλα του εργοταξίου.'];
+const siteTxt=s=>s.code+' '+(s.address||'')+' ('+gr(stat(s))+')';
+function phoneSheet(){const book=phoneBook(),has=new Set(book.map(e=>e.key)),base={};
+ const rows=[TELH,...book.map(e=>{base[e.key]={n:e.name,c:e.co,s:e.codes};return [e.key,e.name,e.co,e.codes.join('; '),e.sites.map(siteTxt).join('\n'),e.all.length>1?e.all.map(siteTxt).join('\n'):'',e.bad?'⚠ '+e.key.replace(/\D/g,'').length+' ψηφία αντί για 10: διορθώστε το στην καρτέλα του '+e.codes.join(', '):'','']}),
+  ...X.dictExtra.filter(r=>!has.has(r[0])).map(r=>[r[0],r[1],r[2],'','','','Δεν έχει ακόμη εργοτάξιο: γράψτε τον κωδικό','' ])];
+ return{rows,base,sty:r=>/^⚠/.test(r[6])?'warn':r[5]?'multi':'body'}}
+// What you type in that tab goes to the sites: a name, a company, or one more site code next to a number.
+// Only additions and corrections count; an emptied cell is written again from the map.
+async function xDictBack(W,ft){X.dictExtra=[];const sh=await xSheet(W,TELTAB);if(!sh)return false;const rows=[...sh.doc.getElementsByTagNameNS(XNS,'row')].map(r=>{const o={};for(const c of r.getElementsByTagNameNS(XNS,'c'))o[cref(c)]=String(cellVal(c,W.SS)??'').trim();return o});if(!rows.length)return false;
+ const col=t=>+Object.keys(rows[0]).find(k=>rows[0][k]===t),K=col(TELH[0]),N=col(TELH[1]),C=col(TELH[2]),Z=col(TELH[3]);if(!K||!N||!C||!Z)return false;let n=0;
+ const book=new Map(phoneBook().map(e=>[e.key,e])),newer=(s,k)=>{const o=OV[s.code]||{};return ft>(Date.parse((o._t&&o._t[k])||0)||0)};
+ for(const r of rows.slice(1)){const raw=r[K]||'',key=phones(raw).map(telKey)[0]||emailsIn(raw)[0];if(!key)continue;const e=book.get(key)||{name:'',co:'',codes:[],sites:[]},B=X.dictBase[key],nm=(r[N]||'').replace(/;/g,','),co=r[C]||'',codes=[...new Set(codeIn(r[Z]))];
+  if(!e.sites.length&&!codes.length){X.dictExtra.push([key,nm,co]);continue}
+  const nmNew=nm&&nm!==e.name&&(!B||nm!==B.n),coNew=co&&co!==e.co&&(!B||co!==B.c),add=codes.filter(c=>!e.codes.includes(c)&&!(B&&B.s.includes(c))).map(c=>S.sites.get(c)).filter(s=>newer(s,'contacts'));
+  if(nmNew)for(const s of e.sites)if(newer(s,'contacts')){putContact(s,key,nm);n++}
+  for(const s of add){putContact(s,key,nm||e.name);n++}
+  if(coNew||(add.length&&(co||e.co)))for(const s of [...(coNew?e.sites:[]),...add]){const v=co||e.co;if((s.qCompany||'')!==v&&newer(s,'qCompany')&&(coNew||!s.qCompany)){save(s.code,{qCompany:v});n++}}}
+ if(n)toast('Αλλαγές από το φύλλο «'+TELTAB+'» πέρασαν στον χάρτη');return n>0}
+// write a name next to a number in the site's contacts, or add the number there; any other text in the row stays
+function putContact(s0,key,name){const s=S.sites.get(s0.code),mail=key.includes('@');
+ // numbers that so far exist only in the older "phone" field become contact rows, so none of them is hidden
+ let R=consOf(s).filter(r=>r.raw||r.em);if(!s.contacts&&s.phone)R=[...String(s.phone).split(/[\/,;]/).map(x=>x.trim()).filter(Boolean).map(x=>({raw:x,em:''})),...R];
+ const i=R.findIndex(r=>mail?emailsIn(r.em+' '+r.raw).includes(key):phones(r.raw).map(telKey).includes(key));
+ if(i<0)R.push({raw:mail?name:[name,key].filter(Boolean).join(', '),em:mail?key:''});
+ else if(name){const r=R[i],old=nameOf(r);r.raw=old&&r.raw.includes(old)?r.raw.replace(old,()=>name):r.raw?name+', '+r.raw:name}
+ saveCons(s.code,R)}
+// Excel tab "Κατασκευαστές": builders and the sites of interest in one place (it replaced the old "Look further" tab).
+// Of interest = not dropped, and either a phone/email is written or you have seen it. Grouped by builder; no contact = at the end.
+function builderSheet(){const H=['Κατασκευαστής / επαφή','Εταιρεία','Τηλέφωνα / email','Κωδικός','Διεύθυνση','Κατάσταση','Βαθμός','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','€/τ.μ.','Παράδοση','Σημειώσεις','Επισκέψεις','Άλλα εργοτάξια του ίδιου','Διαθεσιμότητα επίσκεψης','Στάθμευση / αποθήκη','Ενεργειακή κλάση','Μετρό','Μελλοντικό μετρό','Πρόσοψη βλέπει σε','Πίσω όψη βλέπει σε','Μπαλκόνια','Θόρυβος','Ήλιος κρυμμένος','Λέξεις-κλειδιά','Google Maps','Φάκελος Drive','Φάκελος','Ίδιος μηχανικός στην άδεια (ένδειξη, όχι βέβαιο)','Αυτόματο φύλλο: οι αλλαγές γράφονται στον χάρτη ή στο Apartments'];
+ const rows=[H],kind=new Map([[H,'head']]),line=(a,co,tel,s,g)=>{const r=ppm(s),nm=dirOf(s),gl=s.lat!=null||s.gmLink?gm(s):'',others=g.filter(o=>o!==s);
+   const row=[a,co,tel,s.code,s.address||'',gr(stat(s)),s.rating||'',s.qFloors||'',s.qSurface||'',s.qPrice||'',r?r.join('–'):'',s.qDelivery||'',s.notes||'',visitText(s),others.map(siteTxt).join('\n'),s.qVisit||'',s.qExtras||'',s.qEnergy||'',gr(s.metro||''),gr(s.metroFut||''),gr(s.front||''),gr(s.back||''),s.facing||'',gr(s.noise||''),gr(s.sun||''),tagsOf(s).join(', '),
+    gl?{f:'HYPERLINK("'+gl.replace(/"/g,'%22')+'","χάρτης")'}:'',nm&&D.dirs[nm]?{f:'HYPERLINK("'+folderUrl(D.dirs[nm])+'","φάκελος")'}:'',nm?'G:\\My Drive\\'+D.rootName+'\\'+nm:'',
+    sameEngineer(s,g).map(o=>{const c=contactOf(o),w=[...c.names,...c.ph].filter(Boolean).join(' ');return o.code+' '+(o.address||'')+(w?' ('+w+')':'')}).join('\n'),''];
+   rows.push(row);kind.set(row,!tel?'warn':stat(s)==='Shortlisted'?'star':others.length?'multi':'body')};
+ const seen=new Set(),rank=s=>stat(s)==='Shortlisted'?0:stat(s)==='Visited'?1:2;
+ const G=builders().map(g=>({g,on:g.sites.filter(s=>!s.dropped).sort((a,b)=>rank(a)-rank(b)||a.code.localeCompare(b.code))})).filter(x=>x.on.length&&(x.g.ph.length||x.g.em.length));
+ G.sort((a,b)=>rank(a.on[0])-rank(b.on[0])||b.g.sites.length-a.g.sites.length||(!a.g.name)-(!b.g.name)||a.g.name.localeCompare(b.g.name,'el')||a.on[0].code.localeCompare(b.on[0].code));
+ for(const{g,on}of G)for(const s of on){seen.add(s);line(g.names.join(' / ')||'(χωρίς όνομα)',g.co,[...g.ph,...g.em].join(', '),s,g.sites)}
+ for(const s of [...S.sites.values()].filter(s=>!seen.has(s)&&!s.dropped&&rank(s)<2).sort((a,b)=>rank(a)-rank(b)||a.code.localeCompare(b.code)))line('— χωρίς τηλέφωνο —',s.qCompany||'','',s,[s]);
+ return{rows,sty:r=>kind.get(r)}}
 function drawInfoCalc(){const box=$('infoCalc'),s=S.sites.get(S.sel);if(!box||!s)return;const r=ppm(s),ph=phones((s.contacts||'')+' '+(s.phone||'')),em=[...new Set(String(s.qEmail||'').match(/[^\s,;<>]+@[^\s,;<>]+\.[a-z]{2,}/gi)||[])],f=n=>n.toLocaleString('el-GR');
  box.replaceChildren(r?h('div',{class:'fact'},h('b',{text:'Τιμή ανά τ.μ.'+(r.length>1?' (εύρος, κατά προσέγγιση)':'')}),h('span',{text:r.map(f).join('–')+' €/τ.μ.'})):'',
   ph.length||em.length?h('div',{class:'btns',style:'margin-top:6px'},...ph.map(n=>h('a',{class:'btn',href:'tel:'+n,text:'📞 '+n})),...em.map(m=>h('a',{class:'btn',href:'mailto:'+m,text:'✉️ '+m}))):'');
