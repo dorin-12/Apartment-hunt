@@ -119,7 +119,8 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 .lbl::before{display:none}
 .stSeg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:12px 0}.stSeg button{min-height:44px;border-radius:10px;border:2px solid var(--c);background:var(--bg);color:var(--c);font-weight:800;font-size:14px;padding:4px 6px;cursor:pointer;line-height:1.15}.stSeg button[aria-checked=true]{background:var(--c);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25)}.stSeg button:disabled{opacity:.6}
 
-.talk textarea{min-height:110px}@media(max-width:480px){.talk{grid-template-columns:1fr}}
+.talk textarea{min-height:110px}
+.unit{display:grid;grid-template-columns:1fr 1fr 1.3fr 1fr 34px;gap:6px;align-items:center;margin-bottom:6px}.unit.hd{font-size:12px;color:var(--mute);font-weight:700;margin-bottom:2px}.unit .ppm{font-size:12px}.unit .chip{min-height:34px;padding:0}@media(max-width:480px){.talk{grid-template-columns:1fr}}
 .pin{display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.8),0 1px 4px rgba(0,0,0,.55);color:#fff;font:800 10px/1 'Noto Sans',sans-serif;text-shadow:0 0 2px rgba(0,0,0,.6)}
 .pin.dr{color:#374151;text-shadow:none;border-color:#f3f4f6}
 .pin.sh{border-color:#fbbf24;border-width:3px}
@@ -885,8 +886,21 @@ function fact(t,v,band){return h('div',{class:'fact'},h('b',{text:t}),h('span',n
 function bandMin(m,a,b){return m==null?'n':m<=a?'g':m<=b?'a':'r'}
 // numbers in a free-text field: "250–320 χιλ." -> [250000,320000]; "85" -> [85]
 function nums(t,money){if(!t)return [];const k=money&&/(\d\s*(k|κ|χιλ)|χιλιάδ)/i.test(t);return (String(t).match(/\d[\d.,]*/g)||[]).map(x=>ckNum(x)).filter(n=>n!=null&&n>0).map(n=>k&&n<10000?n*1000:n)}
+// Available flats: one row per floor, each with its own surface and price. Stored in the same three fields as before
+// (qFloors / qSurface / qPrice, also the Excel columns), the rows joined with "; " in the same order.
+const USEP=/\s*;\s*/;
+function unitsOf(s){const sp=v=>v==null||v===''?[]:String(v).split(USEP);const F=sp(s.qFloors),A=sp(s.qSurface),P=sp(s.qPrice),n=Math.max(F.length,A.length,P.length,1);
+ return Array.from({length:n},(_,i)=>({f:F[i]||'',a:A[i]||'',p:P[i]||''}))}
+function saveUnits(code,U){const j=k=>{const v=U.map(u=>(u[k]||'').replace(/;/g,',').trim());return v.some(Boolean)?v.join('; ').replace(/;\s*$/,'; '):null};
+ save(code,{qFloors:j('f'),qSurface:j('a'),qPrice:j('p')})}
+function ppmOne(price,area){const p=nums(price,true).filter(n=>n>=10000),a=nums(area).filter(n=>n>=15&&n<1000);if(!p.length||!a.length)return null;const lo=Math.round(Math.min(...p)/Math.min(...a)),hi=Math.round(Math.max(...p)/Math.max(...a));return lo===hi||p.length===1&&a.length===1?[lo]:[Math.min(lo,hi),Math.max(lo,hi)]}
+function drawUnits(box,s,ro,U0){let U=U0||unitsOf(s);const f=n=>n.toLocaleString('el-GR');
+ const row=(u,i)=>{const r=ppmOne(u.p,u.a);const inp=(k,ph,w)=>h('input',{type:'text',value:u[k],placeholder:ph,disabled:ro,style:'width:100%',on:{input:e=>{U[i][k]=e.target.value;saveUnits(s.code,U);const q=ppmOne(U[i].p,U[i].a);e.target.closest('.unit').querySelector('.ppm').textContent=q?q.map(f).join('–')+' €/τ.μ.':'';drawInfoCalc()}}});
+  return h('div',{class:'unit'},inp('f','π.χ. 3ος'),inp('a','τ.μ.'),inp('p','τιμή €'),h('span',{class:'ppm sub',text:r?r.map(f).join('–')+' €/τ.μ.':''}),ro||U.length<2?h('span'):h('button',{type:'button',class:'chip',title:'Αφαίρεση ορόφου','aria-label':'Αφαίρεση ορόφου',text:'×',on:{click:()=>{U.splice(i,1);saveUnits(s.code,U);drawUnits(box,S.sites.get(s.code),ro);drawInfoCalc()}}}))};
+ box.replaceChildren(h('div',{class:'unit hd'},h('span',{text:'Όροφος'}),h('span',{text:'Εμβαδόν (τ.μ.)'}),h('span',{text:'Τιμή (€)'}),h('span',{text:'€/τ.μ.'}),h('span')),...U.map(row),
+  ro?'':h('button',{type:'button',class:'btn',style:'margin-top:6px',text:'＋ Όροφος',on:{click:()=>{U=unitsOf(S.sites.get(s.code));if(!(U.length===1&&!U[0].f&&!U[0].a&&!U[0].p))U.push({f:'',a:'',p:''});drawUnits(box,s,ro,U);const ins=box.querySelectorAll('.unit:not(.hd)');ins[ins.length-1]?.querySelector('input')?.focus()}}}))}
 // € per m² from the price and surface fields: one value, or a rough range (lowest/lowest to highest/highest)
-function ppm(s){const p=nums(s.qPrice,true).filter(n=>n>=10000),a=nums(s.qSurface).filter(n=>n>=15&&n<1000);if(!p.length||!a.length)return null;
+function ppm(s){const U=unitsOf(s);if(U.length>1){const v=U.map(u=>ppmOne(u.p,u.a)).filter(Boolean).flat();if(!v.length)return null;const lo=Math.min(...v),hi=Math.max(...v);return lo===hi?[lo]:[lo,hi]}const p=nums(s.qPrice,true).filter(n=>n>=10000),a=nums(s.qSurface).filter(n=>n>=15&&n<1000);if(!p.length||!a.length)return null;
  const lo=Math.round(Math.min(...p)/Math.min(...a)),hi=Math.round(Math.max(...p)/Math.max(...a));return lo===hi||p.length===1&&a.length===1?[lo]:[Math.min(lo,hi),Math.max(lo,hi)]}
 function phones(t){return [...new Set((String(t||'').match(/(?:\+30[\s-]?)?\d(?:[\s-]?\d){9}(?!\d)/g)||[]).map(x=>x.replace(/[\s-]/g,'')).filter(x=>/^(\+30)?(69|2)\d+$/.test(x)))]}
 function drawInfoCalc(){const box=$('infoCalc'),s=S.sites.get(S.sel);if(!box||!s)return;const r=ppm(s),ph=phones((s.contacts||'')+' '+(s.phone||'')),em=[...new Set(String(s.qEmail||'').match(/[^\s,;<>]+@[^\s,;<>]+\.[a-z]{2,}/gi)||[])],f=n=>n.toLocaleString('el-GR');
@@ -911,13 +925,14 @@ function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  const visited=h('div',{class:'stSeg',id:'f-status',role:'radiogroup','aria-label':'Κατάσταση'},...STATUS.map(o=>h('button',{type:'button',role:'radio','aria-checked':String(cur===o),disabled:ro,style:'--c:'+STC[o],text:({'To visit':'Για επίσκεψη','Visited':'✓ Επισκέφθηκα','Shortlisted':'★ Προτίμηση','Dropped':'× Απορρίφθηκε'})[o],on:{click:()=>{if(o===cur)return;save(s.code,{status:o,dropped:o==='Dropped'});refresh();renderSite()}}})));
  const ta=(f,label,ph)=>h('label',{class:'wide'},label,h('textarea',{id:'f-'+f,'data-f':f,placeholder:ph||'',disabled:ro,value:s[f]||'',on:{input:e=>save(s.code,{[f]:e.target.value})}}));
  const tagBox=h('div',{class:'tags',id:'f-tags'});drawTags(tagBox,s,ro);
- const form=h('div',{class:'form'},h('label',null,'Η βαθμολογία μου',stars),sel('front'),sel('noise'),sel('sun'),
+ const form=h('div',{class:'form'},sel('front'),sel('noise'),sel('sun'),
   h('label',{class:'wide'},'Λέξεις-κλειδιά (Enter για προσθήκη)',tagBox));
  const talk=h('div',{class:'form talk'},ta('contacts','Τηλέφωνα / επαφές',s.phone?'Από το φύλλο: '+s.phone:'π.χ. Κατασκευαστής: Νίκος 69xxxxxxxx'),ta('notes','Σημειώσεις'));
  // first details, typed in from a phone call or an ad (also columns in the Excel Apartments tab)
  const txt=(f,label,ph,wide)=>h('label',{class:wide?'wide':null},label,h('input',{id:'f-'+f,'data-f':f,type:'text',placeholder:ph,disabled:ro,value:s[f]||'',on:{input:e=>{save(s.code,{[f]:e.target.value.trim()?e.target.value:null});drawInfoCalc()}}}));
  const calc=h('div',{class:'wide',id:'infoCalc'});
- const info=h('div',{class:'form'},txt('qFloors','Διαθέσιμοι όροφοι','π.χ. 2ος, 4ος, ρετιρέ'),txt('qSurface','Εμβαδόν (τ.μ.)','π.χ. 85 ή 75–110'),txt('qPrice','Τιμή (€)','π.χ. 280.000 ή 250–320 χιλ.'),txt('qVisit','Διαθεσιμότητα για επίσκεψη','π.χ. Σάββατο 10–13, με ραντεβού'),txt('qDelivery','Ημερομηνία παράδοσης','π.χ. Ιούνιος 2027'),txt('qExtras','Τιμή θέσης στάθμευσης / αποθήκης','π.χ. θέση 15.000, αποθήκη 5.000'),txt('qEnergy','Ενεργειακή κλάση','π.χ. Α+'),txt('qEmail','Email','π.χ. sales@...'),
+ const unitBox=h('div',{class:'wide',id:'units'});drawUnits(unitBox,s,ro);
+ const info=h('div',{class:'form'},unitBox,txt('qVisit','Διαθεσιμότητα για επίσκεψη','π.χ. Σάββατο 10–13, με ραντεβού'),txt('qEmail','Email','π.χ. sales@...'),
   calc);
  talk.querySelector('#f-contacts').addEventListener('input',()=>drawInfoCalc());
  talk.querySelectorAll('label').forEach(l=>l.classList.remove('wide'));
@@ -940,7 +955,7 @@ function patchPanel(){const s=S.sites.get(S.sel);if(!s)return;const a=document.a
  for(const e of document.querySelectorAll('#pbody [data-f]')){if(e===a)continue;const v=String(s[e.dataset.f]??'');if(e.value!==v)e.value=v}
  const st=$('f-rating');if(st)[...st.children].forEach((b,i)=>b.className=(+s.rating||0)>i?'on':'');
  const tb=$('f-tags');if(tb&&!tb.contains(a))drawTags(tb,s,!(S.live&&S.canWrite));
- drawInfoCalc();const fl=$('files');if(fl)drawFiles(fl,s,!(S.live&&S.canWrite));const vb=$('visits');if(vb&&!vb.contains(document.activeElement))drawVisits(vb,s,!(S.live&&S.canWrite))}
+ drawInfoCalc();const fl=$('files');if(fl)drawFiles(fl,s,!(S.live&&S.canWrite));const ub=$('units');if(ub&&!ub.contains(document.activeElement))drawUnits(ub,s,!(S.live&&S.canWrite));const vb=$('visits');if(vb&&!vb.contains(document.activeElement))drawVisits(vb,s,!(S.live&&S.canWrite))}
 function drawTags(box,s,ro){const tags=tagsOf(s);const inp=h('input',{type:'text',placeholder:tags.length?'':'π.χ. νότιο, μεγάλο μπαλκόνι',disabled:ro,'aria-label':'Προσθήκη λέξης-κλειδιού',list:'tagList',on:{keydown:e=>{if(e.key==='Enter'||e.key===','){e.preventDefault();const v=e.target.value.trim();if(v&&!tags.includes(v)){save(s.code,{tags:[...tags,v]});drawTags(box,S.sites.get(s.code),ro);box.querySelector('input').focus()}else e.target.value=''}else if(e.key==='Backspace'&&!e.target.value&&tags.length){save(s.code,{tags:tags.slice(0,-1)});drawTags(box,S.sites.get(s.code),ro);box.querySelector('input').focus()}}}});
  const all=new Set();for(const x of S.sites.values())tagsOf(x).forEach(t=>all.add(t));
  box.replaceChildren(...tags.map(t=>h('span',{class:'tag'},t,ro?null:h('button',{type:'button','aria-label':'Αφαίρεση '+t,text:'×',on:{click:()=>{save(s.code,{tags:tags.filter(x=>x!==t)});drawTags(box,S.sites.get(s.code),ro)}}}))),inp,h('datalist',{id:'tagList'},...[...all].sort().map(t=>h('option',{value:t}))))}
