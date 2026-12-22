@@ -117,6 +117,9 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 #mode button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:6px;min-height:32px;padding:0 10px}
 .lbl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg);padding:0}
 .lbl::before{display:none}
+.stSeg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:12px 0}.stSeg button{min-height:44px;border-radius:10px;border:2px solid var(--c);background:var(--bg);color:var(--c);font-weight:800;font-size:14px;padding:4px 6px;cursor:pointer;line-height:1.15}.stSeg button[aria-checked=true]{background:var(--c);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25)}.stSeg button:disabled{opacity:.6}
+
+.talk textarea{min-height:110px}@media(max-width:480px){.talk{grid-template-columns:1fr}}
 .pin{display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.8),0 1px 4px rgba(0,0,0,.55);color:#fff;font:800 10px/1 'Noto Sans',sans-serif;text-shadow:0 0 2px rgba(0,0,0,.6)}
 .pin.dr{color:#374151;text-shadow:none;border-color:#f3f4f6}
 .pin.sh{border-color:#fbbf24;border-width:3px}
@@ -904,17 +907,20 @@ function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  const stars=h('div',{class:'stars',id:'f-rating'},...[1,2,3,4,5].map(n=>h('button',{type:'button',class:(+s.rating||0)>=n?'on':'',text:n,'aria-label':'Βαθμός '+n,disabled:ro,on:{click:()=>save(s.code,{rating:(+s.rating===n)?null:n})}})));
  const num=(f,label,ph)=>h('label',null,label,h('input',{id:'f-'+f,'data-f':f,type:'number',inputmode:'decimal',min:0,step:f==='streetW'?0.5:1,placeholder:ph,disabled:ro,value:s[f]??'',on:{input:e=>{const v=e.target.value;save(s.code,{[f]:v===''?null:+v});showSun()}}}));
  const sunOut=h('div',{class:'fact wide',id:'sunOut'});const showSun=()=>{const cur=S.sites.get(s.code);const v=atFloor(cur);sunOut.replaceChildren(h('b',{text:'Χειμωνιάτικος ήλιος στο παράθυρό σας, πλευρά δρόμου (21 Δεκ.)'}),h('span',null,!Array.isArray(cur.sunTable)?'Δεν υπάρχει ακόμη για αυτό το εργοτάξιο':v==null?'Συμπληρώστε πλάτος δρόμου, ορόφους απέναντι και τον όροφό σας':v+' ώρες από '+(winter(cur)??'—')+' δυνατές'))};showSun();
- const visited=h('label',null,'Κατάσταση',h('select',{id:'f-status',disabled:ro,on:{change:e=>{const v=e.target.value;save(s.code,{status:v,dropped:v==='Dropped'});refresh();renderSite()}}},...STATUS.map(o=>h('option',{value:o,text:gr(o),selected:stat(s)===o}))));
+ const STC={'To visit':'#0b5cad','Visited':'#15803d','Shortlisted':'#d97706','Dropped':'#6b7280'},cur=stat(s);
+ const visited=h('div',{class:'stSeg',id:'f-status',role:'radiogroup','aria-label':'Κατάσταση'},...STATUS.map(o=>h('button',{type:'button',role:'radio','aria-checked':String(cur===o),disabled:ro,style:'--c:'+STC[o],text:({'To visit':'Για επίσκεψη','Visited':'✓ Επισκέφθηκα','Shortlisted':'★ Προτίμηση','Dropped':'× Απορρίφθηκε'})[o],on:{click:()=>{if(o===cur)return;save(s.code,{status:o,dropped:o==='Dropped'});refresh();renderSite()}}})));
  const ta=(f,label,ph)=>h('label',{class:'wide'},label,h('textarea',{id:'f-'+f,'data-f':f,placeholder:ph||'',disabled:ro,value:s[f]||'',on:{input:e=>save(s.code,{[f]:e.target.value})}}));
  const tagBox=h('div',{class:'tags',id:'f-tags'});drawTags(tagBox,s,ro);
- const form=h('div',{class:'form'},visited,h('label',null,'Η βαθμολογία μου',stars),sel('front'),sel('noise'),sel('sun'),
-  h('label',{class:'wide'},'Λέξεις-κλειδιά (Enter για προσθήκη)',tagBox),ta('notes','Σημειώσεις'));
+ const form=h('div',{class:'form'},h('label',null,'Η βαθμολογία μου',stars),sel('front'),sel('noise'),sel('sun'),
+  h('label',{class:'wide'},'Λέξεις-κλειδιά (Enter για προσθήκη)',tagBox));
+ const talk=h('div',{class:'form talk'},ta('contacts','Τηλέφωνα / επαφές',s.phone?'Από το φύλλο: '+s.phone:'π.χ. Κατασκευαστής: Νίκος 69xxxxxxxx'),ta('notes','Σημειώσεις'));
  // first details, typed in from a phone call or an ad (also columns in the Excel Apartments tab)
  const txt=(f,label,ph,wide)=>h('label',{class:wide?'wide':null},label,h('input',{id:'f-'+f,'data-f':f,type:'text',placeholder:ph,disabled:ro,value:s[f]||'',on:{input:e=>{save(s.code,{[f]:e.target.value.trim()?e.target.value:null});drawInfoCalc()}}}));
  const calc=h('div',{class:'wide',id:'infoCalc'});
  const info=h('div',{class:'form'},txt('qFloors','Διαθέσιμοι όροφοι','π.χ. 2ος, 4ος, ρετιρέ'),txt('qSurface','Εμβαδόν (τ.μ.)','π.χ. 85 ή 75–110'),txt('qPrice','Τιμή (€)','π.χ. 280.000 ή 250–320 χιλ.'),txt('qVisit','Διαθεσιμότητα για επίσκεψη','π.χ. Σάββατο 10–13, με ραντεβού'),txt('qDelivery','Ημερομηνία παράδοσης','π.χ. Ιούνιος 2027'),txt('qExtras','Τιμή θέσης στάθμευσης / αποθήκης','π.χ. θέση 15.000, αποθήκη 5.000'),txt('qEnergy','Ενεργειακή κλάση','π.χ. Α+'),txt('qEmail','Email','π.χ. sales@...'),
-  ta('contacts','Τηλέφωνα / επαφές',s.phone?'Από το φύλλο: '+s.phone:'π.χ. Κατασκευαστής: Νίκος 69xxxxxxxx'),calc);
- info.querySelector('#f-contacts').addEventListener('input',()=>drawInfoCalc());
+  calc);
+ talk.querySelector('#f-contacts').addEventListener('input',()=>drawInfoCalc());
+ talk.querySelectorAll('label').forEach(l=>l.classList.remove('wide'));
  {const em=info.querySelector('#f-qEmail');em.type='email';em.inputMode='email';em.autocomplete='off'}
  setTimeout(drawInfoCalc,0);
  // files
@@ -926,7 +932,7 @@ function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  // permits
  const pm=(s.permits||[]).map(p=>h('div',{class:'permit'},h('b',{text:p.desc||''}),h('dl',null,...[['Ταιριάζει στο φίλτρο',p.fit],['Όροφοι',p.storeys],['Σοφίτα / Πατάρι',[p.sofita&&'Σοφίτα',p.patari&&'Πατάρι'].filter(Boolean).join(', ')||'—'],['Στάδιο',p.stage],['Φάσεις που έχουν καταγραφεί',steps(p.steps)],['Πρώτη εμφάνιση',p.first],['Τελευταία κίνηση',p.latest],['Μηχανικός',p.engineer],['Τελευταία πράξη',p.act],['Ημερομηνία πράξης',p.actdate],['Ισχύει έως',p.valid],['Σημειώσεις',p.notes]].filter(x=>x[1]!=null&&x[1]!=='').flatMap(([a,b])=>[h('dt',{text:a}),h('dd',{text:gr(String(b))})]))));
  const el=s.early?h('div',{class:'permit'},h('b',{text:gr(s.early.desc||'')}),h('dl',null,h('dt',{text:'Ημερομηνία'}),h('dd',{text:s.early.date||''}),h('dt',{text:'Γιατί έχει σημασία'}),h('dd',{text:gr(s.early.why||'')}))):null;
- pb.replaceChildren(head,btns,h('h3',{text:'Η επίσκεψή μου'}),visBox,h('h3',{text:'Φωτογραφίες'}),up,files,h('h3',{text:'Βασικά στοιχεία'}),info,h('h3',{text:'Η αξιολόγησή μου'}),form,h('h3',{text:'Έλεγχος τοποθεσίας'}),facts,(pm.length||el)?h('h3',{text:'Στοιχεία άδειας (e-Άδειες)'}):'',...pm,el||'',
+ pb.replaceChildren(head,visited,btns,h('h3',{text:'Η επίσκεψή μου'}),visBox,h('h3',{text:'Φωτογραφίες'}),up,files,h('h3',{text:'Τηλέφωνα & σημειώσεις'}),talk,h('h3',{text:'Βασικά στοιχεία'}),info,h('h3',{text:'Η αξιολόγησή μου'}),form,h('h3',{text:'Έλεγχος τοποθεσίας'}),facts,(pm.length||el)?h('h3',{text:'Στοιχεία άδειας (e-Άδειες)'}):'',...pm,el||'',
   h('p',{class:'sub',style:'margin-top:16px'},'Θέση: '+gr(s.locSrc||'—')+(s.computedHere?' · Τα στοιχεία για πάρκα, γραμμές και μετρό αυτού του εργοταξίου υπολογίστηκαν από δεδομένα χαρτών Overture/OpenStreetMap.':'')),
   h('button',{class:'btn danger',type:'button',text:'🗑 Διαγραφή εργοταξίου',disabled:ro,on:{click:()=>ask('Διαγραφή του '+s.code+' και όλων όσων σχετίζονται με αυτό;','Διαγραφή όλων',()=>{deleteSite(s.code);S.sel=null;renderSite()},h('ul',{class:'sub',style:'margin:0 0 8px;padding-left:18px;line-height:1.5'},h('li',{text:'η πινέζα και όλες οι σημειώσεις, βαθμολογίες και ώρες επίσκεψης'}),h('li',{text:'ο φάκελος '+(dirOf(s)?'«'+dirOf(s)+'»':'του')+' με όλες τις φωτογραφίες και τα σχέδια (πηγαίνει στον κάδο του Google Drive· επαναφέρεται από εκεί για 30 ημέρες)'}),h('li',{text:'η γραμμή του στο Excel (καρτέλα Apartments) αδειάζει'}),s.kind==='custom'?null:h('li',{text:'Αν θέλετε απλώς να μην το βλέπετε, προτιμήστε την κατάσταση «Απορρίφθηκε»: γίνεται γκρι και πάει στο τέλος.'})))}}));
  pb.scrollTop=0}
