@@ -707,7 +707,8 @@ async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=fa
    if(name==='Visit plan'&&day&&cols.stop){const st=parseInt(cellVal(cells[cols.stop],W.SS));if(st>0){plan.set(code,{day,stop:st});havePlan=true}}
    if(cols.map&&!link.has(code)){const u=xLinkOf(cells[cols.map],sh.links,W.SS);if(u)link.set(code,u)}}}
  let n=0;for(const s of S.sites.values()){const p={};
-  if(havePlan&&s.kind!=='custom'){const d=plan.get(s.code)||{day:null,stop:null};if((s.day??null)!==d.day)p.day=d.day;if((s.stop??null)!==d.stop)p.stop=d.stop}
+  // sites added on the map get their day too once the Visit plan lists them; until then they keep none
+  if(havePlan&&(s.kind!=='custom'||plan.has(s.code))){const d=plan.get(s.code)||{day:null,stop:null};if((s.day??null)!==d.day)p.day=d.day;if((s.stop??null)!==d.stop)p.stop=d.stop}
   const u=link.get(s.code);const row=W.byCode.get(s.code);
   if(row){for(const[col,k]of [[W.cols.metroX,'metro'],[W.cols.futX,'metroFut']]){if(!col)continue;const v=cellVal(row.cells[col],W.SS);const t=v==null?null:String(v).trim()||null;if(t&&t!==s[k]){p[k]=t;if(k==='metro'){p.metroBand=metroBandOf(t)||s.metroBand;const m=mins(t);if(m!=null)p.metroMin=m}}}}
   if(u&&havePlan&&plan.has(s.code)&&(s.approx||/not yet confirmed/.test(s.locSrc||''))&&!/unknown/i.test(p.metro||s.metro||'')){p.approx=false;p.locSrc=String(s.locSrc||'Google Maps pin').replace(/\s*\(street only, approximate\)/,'').replace(/\s*—\s*not yet confirmed by you/,'')+' — confirmed'}
@@ -1173,6 +1174,12 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 legend();
 }
 </script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+<script>
+// New versions arrive by themselves: the page checks for an update on open, every 30 minutes and when you come back to it,
+// and reloads once the new version is ready (waiting while you are typing in a field).
+if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;let done=false;
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const up=()=>r.update().catch(()=>{});up();setInterval(up,30*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)up()})}).catch(()=>{});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||done)return;const go=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!document.hidden){setTimeout(go,5000);return}done=true;location.reload()};go()})}
+</script>
 </body>
 </html>
