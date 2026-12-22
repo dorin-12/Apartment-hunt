@@ -667,10 +667,14 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
  try{if(await xDayBack(W,ft))touched=true}catch(e){console.warn('day sheets',e)}
  try{if(await xDictBack(W,ft))touched=true}catch(e){console.warn('phones',e)}
  await xFreeBack(W);
- const DS=daySheets(),dayH=JSON.stringify(DS),dayDo=dayH!==X.dayH;
+ const DS=daySheets(),dayH=JSON.stringify(DS);
+ // a day that no longer has sites keeps no stale «Ημέρα N» tab: it is emptied down to its header row
+ const dayStale=[...W.wb.getElementsByTagNameNS(XNS,'sheet')].map(x=>x.getAttribute('name')).filter(n=>/^Ημέρα \d+$/.test(n)&&!(n in DS));
+ const dayDo=dayH!==X.dayH||dayStale.length>0;
  const BS=builderSheet(),PS=phoneSheet(),bH=JSON.stringify([BS.rows,PS.rows]),bDo=bH!==X.bH,oldTab=[...W.wb.getElementsByTagNameNS(XNS,'sheet')].some(x=>x.getAttribute('name')==='Look further');
  const ckDo=window.CK_SCHEMA&&ckH!==X.ckH&&(ckH!=='[]'||[...W.wb.getElementsByTagNameNS(XNS,'sheet')].some(s=>s.getAttribute('name')==='Φύλλα επίσκεψης'));if(window.CK_SCHEMA&&!ckDo)X.ckH=ckH;
  if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length||ckDo||dayDo||bDo||oldTab)&&!X.open){
+  if(dayDo)for(const nm of dayStale)await xPutSheet(W,nm,sheetXml([DAYH],[6,9,28,12,7,14,11,14,9,13,16,10,24,22,20,22,26,16,16,10,10,10,18,40,22,10,10]));
   if(dayDo)for(const[nm,rows]of Object.entries(DS))await xPutSheet(W,nm,sheetXml(rows,[6,9,28,12,7,14,11,14,9,13,16,10,24,22,20,22,26,16,16,10,10,10,18,40,22,10,10]));
   if(bDo){const st=await xStyles(W);await xPutSheet(W,TELTAB,sheetXml(PS.rows,[18,24,26,22,46,46,34,60,44],(r,i)=>st[i?PS.sty(r):'head']));await xPutSheet(W,BLDTAB,sheetXml(BS.rows,[24,22,24,9,30,16,8,13,12,12,11,13,44,26,40,22,18,11,24,30,16,16,12,11,12,18,10,10,44,46,34],(r,i)=>st[i?BS.sty(r):'head']))}
   if(oldTab){if(D.mapDir&&!X.oldBk){await upFile('backup before merging Look further '+D.xl.name,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream');X.oldBk=true}await xDropSheet(W,'Look further')}
@@ -703,15 +707,15 @@ function xLinkOf(c,links,SS){if(!c)return null;const r=c.getAttribute('r');if(li
 async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=false;
  for(const name of ['Visit plan','New buildings','Early leads 2026']){const sh=await xSheet(W,name);if(!sh)continue;let cols=null,day=null;
   for(const r of sh.doc.getElementsByTagNameNS(XNS,'row')){const cells={};for(const c of r.getElementsByTagNameNS(XNS,'c'))cells[cref(c)]=c;
-   const first=cellVal(cells[1],W.SS);const dm=typeof first==='string'&&/^\s*(?:Day|Ημέρα)\s*(\d+)/i.exec(first);if(dm){day=+dm[1];continue}if(typeof first==='string'&&/^\s*(Not visiting|Dropped|Δεν|Απορρ)/i.test(first)){day=null;continue}
+   const first=cellVal(cells[1],W.SS);const dm=typeof first==='string'&&/^\s*(?:Day|Ημέρα)\s*(\d+)/i.exec(first);if(dm){day=+dm[1];continue}if(typeof first==='string'&&/^\s*(Not |Out |Dropped|Δεν|Απορρ|Εκτός)/i.test(first)){day=null;continue}
    const vals=Object.entries(cells).map(([n,c])=>[+n,String(cellVal(c,W.SS)??'').trim()]);
    if(vals.some(([,v])=>v==='Site code')){cols={};for(const[n,v]of vals){if(v==='Site code')cols.code=n;if(v==='Stop')cols.stop=n;if(/^(Map|Google Maps)$/i.test(v))cols.map=n}continue}
    if(!cols||!cols.code)continue;const code=String(cellVal(cells[cols.code],W.SS)??'').trim();if(!S.sites.has(code))continue;
    if(name==='Visit plan'&&day&&cols.stop){const st=parseInt(cellVal(cells[cols.stop],W.SS));if(st>0){plan.set(code,{day,stop:st});havePlan=true}}
    if(cols.map&&!link.has(code)){const u=xLinkOf(cells[cols.map],sh.links,W.SS);if(u)link.set(code,u)}}}
  let n=0;for(const s of S.sites.values()){const p={};
-  // sites added on the map get their day too once the Visit plan lists them; until then they keep none
-  if(havePlan&&(s.kind!=='custom'||plan.has(s.code))){const d=plan.get(s.code)||{day:null,stop:null};if((s.day??null)!==d.day)p.day=d.day;if((s.stop??null)!==d.stop)p.stop=d.stop}
+  // the Visit plan decides every site's day and stop, sites added on the map included (not listed = no day)
+  if(havePlan){const d=plan.get(s.code)||{day:null,stop:null};if((s.day??null)!==d.day)p.day=d.day;if((s.stop??null)!==d.stop)p.stop=d.stop}
   const u=link.get(s.code);const row=W.byCode.get(s.code);
   if(row){for(const[col,k]of [[W.cols.metroX,'metro'],[W.cols.futX,'metroFut']]){if(!col)continue;const v=cellVal(row.cells[col],W.SS);const t=v==null?null:String(v).trim()||null;if(t&&t!==s[k]){p[k]=t;if(k==='metro'){p.metroBand=metroBandOf(t)||s.metroBand;const m=mins(t);if(m!=null)p.metroMin=m}}}}
   if(u&&havePlan&&plan.has(s.code)&&(s.approx||/not yet confirmed/.test(s.locSrc||''))&&!/unknown/i.test(p.metro||s.metro||'')){p.approx=false;p.locSrc=String(s.locSrc||'Google Maps pin').replace(/\s*\(street only, approximate\)/,'').replace(/\s*—\s*not yet confirmed by you/,'')+' — confirmed'}
@@ -720,8 +724,9 @@ async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=fa
  return n>0}
 // One sheet per visit day ("Ημέρα N"), rewritten from the map: everything known about each stop, in visit order
 const DAYK={'Βαθμός':'rating','Διαθέσιμοι όροφοι':'qFloors','Εμβαδόν τ.μ.':'qSurface','Τιμή €':'qPrice','Παράδοση':'qDelivery','Στάθμευση / αποθήκη':'qExtras','Ενεργειακή κλάση':'qEnergy','Τηλέφωνα / επαφές':'contacts','Email':'qEmail','Διαθεσιμότητα επίσκεψης':'qVisit','Μπαλκόνια':'facing','Λέξεις-κλειδιά':'tags','Σημειώσεις':'notes'};
+const DAYH=['Στάση','Κωδικός','Διεύθυνση','Κατάσταση','Βαθμός','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','€/τ.μ.','Παράδοση','Στάθμευση / αποθήκη','Ενεργειακή κλάση','Τηλέφωνα / επαφές','Email','Διαθεσιμότητα επίσκεψης','Μετρό','Μελλοντικό μετρό','Πρόσοψη βλέπει σε','Πίσω όψη βλέπει σε','Μπαλκόνια','Θόρυβος','Ήλιος κρυμμένος','Λέξεις-κλειδιά','Σημειώσεις','Επισκέψεις','Google Maps','Φάκελος Drive'];
 function daySheets(){const by={},base={};for(const s of S.sites.values()){if(!s.day)continue;(by[s.day]||(by[s.day]=[])).push(s)}
- const H=['Στάση','Κωδικός','Διεύθυνση','Κατάσταση','Βαθμός','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','€/τ.μ.','Παράδοση','Στάθμευση / αποθήκη','Ενεργειακή κλάση','Τηλέφωνα / επαφές','Email','Διαθεσιμότητα επίσκεψης','Μετρό','Μελλοντικό μετρό','Πρόσοψη βλέπει σε','Πίσω όψη βλέπει σε','Μπαλκόνια','Θόρυβος','Ήλιος κρυμμένος','Λέξεις-κλειδιά','Σημειώσεις','Επισκέψεις','Google Maps','Φάκελος Drive'];
+ const H=DAYH;
  const out={};for(const d of Object.keys(by).sort((a,b)=>a-b)){const rows=[H];
   for(const s of by[d].sort((a,b)=>(a.stop||999)-(b.stop||999))){const r=ppm(s),nm=dirOf(s),gl=gm(s);
    rows.push([s.stop||'',s.code,s.address||'',gr(stat(s)),xCellNum(s.rating||''),xCellNum(s.qFloors||''),xCellNum(s.qSurface||''),xCellNum(s.qPrice||''),xCellNum(r?r.join('–'):''),s.qDelivery||'',s.qExtras||'',s.qEnergy||'',[s.contacts,s.contacts?null:s.phone].filter(Boolean).join(' '),s.qEmail||'',s.qVisit||'',gr(s.metro||''),gr(s.metroFut||''),gr(s.front||''),gr(s.back||''),s.facing||'',gr(s.noise||''),gr(s.sun||''),tagsOf(s).join(', '),s.notes||'',visitText(s),
