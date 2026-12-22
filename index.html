@@ -54,6 +54,7 @@ h3{font-size:15px;margin:22px 0 8px;font-weight:800}
 .btn.on{outline:2px solid var(--acc)}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .fact{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13px}
+.bbox{border:2px solid var(--acc);border-radius:10px;padding:10px;margin-top:10px}.bsite{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--soft);padding:8px 10px;margin-top:6px;min-height:44px}.bsite b,.bsite span{display:block}.bsite.off b{text-decoration:line-through;opacity:.6}#bEng{margin-top:10px}#bEng summary{cursor:pointer;min-height:32px}
 .fact b{display:block;font-size:12px;color:var(--mute);font-weight:600}
 .fact span{font-size:14px;font-weight:600}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
@@ -121,6 +122,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 .pin.dr{color:#374151;text-shadow:none;border-color:#f3f4f6}
 .pin.sh{border-color:#fbbf24;border-width:3px}
 .pin.ctx{opacity:.6;border-width:1.5px;box-shadow:0 0 0 1px rgba(0,0,0,.7)}
+.pin.lk{box-shadow:0 0 0 2px #fff,0 0 0 5px #2563eb}
 .pin.sel{border-width:3px;box-shadow:0 0 0 2.5px #111,0 0 0 9px rgba(37,99,235,.45);animation:pinp 1.6s ease-out infinite}
 @keyframes pinp{0%{box-shadow:0 0 0 2.5px #111,0 0 0 4px rgba(37,99,235,.6)}100%{box-shadow:0 0 0 2.5px #111,0 0 0 16px rgba(37,99,235,0)}}
 @media(prefers-reduced-motion:reduce){.pin.sel{animation:none}}
@@ -297,7 +299,7 @@ function steps(v){if(!v)return v;return [...String(v)].map(ch=>STEP[ch]||ch).joi
 function gr(v){if(v==null)return v;v=String(v);if(GX[v])return GX[v];for(const[re,to]of GP)v=v.replace(re,to);return v}
 // ---------- filters
 function tagsOf(s){return Array.isArray(s.tags)?s.tags:[]}
-function hay(s){return [gr(s.stage),gr(s.area),s.code,s.address,s.area,s.tk,s.engineer,s.notes,s.contacts,s.phone,s.qFloors,s.qSurface,s.qPrice,s.qVisit,s.qDelivery,s.qExtras,s.qEnergy,s.qEmail,...tagsOf(s),...(s.permits||[]).map(p=>[p.desc,p.engineer,p.locality].join(' '))].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function hay(s){return [gr(s.stage),gr(s.area),s.code,s.address,s.area,s.tk,s.engineer,s.notes,s.contacts,s.phone,s.qCompany,s.qFloors,s.qSurface,s.qPrice,s.qVisit,s.qDelivery,s.qExtras,s.qEnergy,s.qEmail,...tagsOf(s),...(s.permits||[]).map(p=>[p.desc,p.engineer,p.locality].join(' '))].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
 function pass(s){const f=S.f;
  if(S.q){const q=S.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(!q.split(/\s+/).every(w=>hay(s).includes(w)))return false}
  if(f.day.size&&!f.day.has(String(s.day||'none')))return false;
@@ -391,26 +393,26 @@ map.on('zoomend',()=>$('map').classList.toggle('z16',map.getZoom()>=16));
 
 // ---------- markers
 function dayOne(){return S.f.day.size===1?[...S.f.day][0]:null}
-function pinOf(s,on,sel){const st=stat(s),dr=st==='Dropped',d1=dayOne(),num=on&&d1&&String(s.day)===d1&&s.stop;
- const size=sel?26:!on?10:num?20:dr?15:st==='Shortlisted'?19:16;
+function pinOf(s,on,sel,lk){const st=stat(s),dr=st==='Dropped',d1=dayOne(),num=on&&d1&&String(s.day)===d1&&s.stop;
+ const size=sel?26:lk?22:!on?10:num?20:dr?15:st==='Shortlisted'?19:16;
  const sym=!on?'':num?String(s.stop):st==='Visited'?'✓':st==='Shortlisted'?'★':dr?'×':'';
- const cls='pin'+(dr?' dr':'')+(st==='Shortlisted'?' sh':'')+(on?'':' ctx')+(sel?' sel':'');
+ const cls='pin'+(dr?' dr':'')+(st==='Shortlisted'?' sh':'')+(on?'':' ctx')+(sel?' sel':lk?' lk':'');
  const bg=!on?(dr?'#d1d5db':'#9ca3af'):dr?'#d1d5db':colorOf(s);
- return {key:[size,sym,cls,bg].join('|'),icon:L.divIcon({className:'',html:'<div class="'+cls+'" style="background:'+bg+(size<14?';font-size:0':'')+(num&&String(s.stop).length>1?';font-size:9px':'')+'">'+sym+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]}),z:sel?2000:!on?-1000:dr?-500:st==='Shortlisted'?300:0,size}}
+ return {key:[size,sym,cls,bg].join('|'),icon:L.divIcon({className:'',html:'<div class="'+cls+'" style="background:'+bg+(size<14?';font-size:0':'')+(num&&String(s.stop).length>1?';font-size:9px':'')+'">'+sym+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]}),z:sel?2000:lk?1500:!on?-1000:dr?-500:st==='Shortlisted'?300:0,size}}
 function upsertMarker(s){let m=markers.get(s.code);
  if(s.lat==null){if(m){m.remove();markers.delete(s.code)}return}
- const on=pass(s),sel=S.sel===s.code,P=pinOf(s,on,sel);
+ const lk=LNK.same.has(s.code),on=pass(s)||lk,sel=S.sel===s.code,P=pinOf(s,on,sel,lk);
  if(!m){m=L.marker([s.lat,s.lng],{icon:P.icon,keyboard:false,riseOnHover:true}).addTo(map);m.bindTooltip(s.code,{permanent:true,direction:'top',offset:[0,-P.size/2],className:'lbl site'});m.on('click',()=>select(s.code,false));markers.set(s.code,m);m._pk=P.key}
  else{m.setLatLng([s.lat,s.lng]);if(m._pk!==P.key){m.setIcon(P.icon);m._pk=P.key;const tt=m.getTooltip();if(tt)tt.options.offset=L.point(0,-P.size/2)}}
  m.setZIndexOffset(P.z);
  const t=m.getTooltip()?.getElement();if(t){t.classList.toggle('ctx',!on);t.classList.toggle('sel',sel);t.style.opacity=on?(stat(s)==='Dropped'?0.6:1):0}}
-function refresh(){for(const s of S.sites.values())upsertMarker(s);legend();if(S.tab==='list')renderList();if(S.tab==='filters')renderFilters(true)}
+function refresh(){links();for(const s of S.sites.values())upsertMarker(s);legend();if(S.tab==='list')renderList();if(S.tab==='filters')renderFilters(true)}
 
 // ---------- Excel sync: the .xlsx inside the Sites folder <-> this map (two-way, Apartments tab)
 const XNS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun blocked',rating:'Rating',notes:'Notes',qFloors:'Floors available',qSurface:'Surface m²',qPrice:'Price €',contacts:'Phones / contacts',qVisit:'Visit availability',qDelivery:'Delivery date',qExtras:'Parking / storage price',qEnergy:'Energy class',qEmail:'Email',back:'Back façade faces',facing:'Balconies face',tags:'Keywords',dropReason:'Drop reason',streetW:'Street width (m)',oppFloors:'Opposite building floors',myFloor:'My floor'},XK=Object.keys(XF);
+const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun blocked',rating:'Rating',notes:'Notes',qFloors:'Floors available',qSurface:'Surface m²',qPrice:'Price €',contacts:'Phones / contacts',qCompany:'Builder company',qVisit:'Visit availability',qDelivery:'Delivery date',qExtras:'Parking / storage price',qEnergy:'Energy class',qEmail:'Email',back:'Back façade faces',facing:'Balconies face',tags:'Keywords',dropReason:'Drop reason',streetW:'Street width (m)',oppFloors:'Opposite building floors',myFloor:'My floor'},XK=Object.keys(XF);
 // columns the map adds to the Apartments tab when they are missing (at the end of the header row)
-const XADD=['qFloors','qSurface','qPrice','contacts','qVisit','qDelivery','qExtras','qEnergy','qEmail','back','facing','tags','dropReason','streetW','oppFloors','myFloor'];
+const XADD=['qFloors','qSurface','qPrice','contacts','qCompany','qVisit','qDelivery','qExtras','qEnergy','qEmail','back','facing','tags','dropReason','streetW','oppFloors','myFloor'];
 const XNUM=new Set(['streetW','oppFloors','myFloor']);
 const X={dayBase:{},del:{},seen:null,hold:new Set(),fh:null,name:'',mtime:-1,base:{},pend:{},rows:new Set(),busy:false,err:'',open:false,none:false,last:null,backed:false,again:false};
 const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -656,9 +658,11 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
  X.open=D.lock;
  try{if(await xDayBack(W,ft))touched=true}catch(e){console.warn('day sheets',e)}
  const DS=daySheets(),dayH=JSON.stringify(DS),dayDo=dayH!==X.dayH;
+ const bRows=builderSheet(),bH=JSON.stringify(bRows),bDo=bH!==X.bH;
  const ckDo=window.CK_SCHEMA&&ckH!==X.ckH&&(ckH!=='[]'||[...W.wb.getElementsByTagNameNS(XNS,'sheet')].some(s=>s.getAttribute('name')==='Φύλλα επίσκεψης'));if(window.CK_SCHEMA&&!ckDo)X.ckH=ckH;
- if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length||ckDo||dayDo)&&!X.open){
+ if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length||ckDo||dayDo||bDo)&&!X.open){
   if(dayDo)for(const[nm,rows]of Object.entries(DS))await xPutSheet(W,nm,sheetXml(rows,[6,9,28,12,7,14,11,14,9,13,16,10,24,22,20,22,26,16,16,10,10,10,18,40,22,10,10]));
+  if(bDo)await xPutSheet(W,'Κατασκευαστές',sheetXml(bRows,[26,24,24,10,9,32,16,14,12,12,14,44,16,60,34]));
   if(ckDo){const d=ckSheetData();await xPutSheet(W,'Φύλλα επίσκεψης',sheetXml(d.a,[10,30,14]));await xPutSheet(W,'Διαμερίσματα',sheetXml(d.u,[10,30,9,11,11,6,6,12,14,13,10,30]))}
   for(const[,row]of delRows)for(const c of Object.values(row.cells)){while(c.firstChild)c.removeChild(c.firstChild);c.removeAttribute('t')}
   for(const s of add){const row=addRow(W,s);const P=X.pend[s.code]||(X.pend[s.code]={});X.base[s.code]={};for(const k of XK){const mv=mapVal(s,k);if(mv!=null&&!(k in P))P[k]={v:mv,t:Date.now()}}
@@ -671,7 +675,7 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
   {const day=new Date().toISOString().slice(0,10),bn='backup '+day+' '+D.xl.name;if(X.backed!==bn){try{if(D.mapDir&&!(await children(D.mapDir,'id,name')).some(x=>x.name===bn))await upFile(bn,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream');X.backed=bn}catch(e){console.warn('backup',e)}}}
   const r=await putFile(D.xl.id,new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   for(const[code,k,v]of done){(X.base[code]||(X.base[code]={}))[k]=v;if(X.pend[code]){delete X.pend[code][k];if(!Object.keys(X.pend[code]).length)delete X.pend[code]}}
-  if(ckDo)X.ckH=ckH;if(dayDo){X.dayH=dayH;X.dayBase=DS.__base||{}}for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
+  if(ckDo)X.ckH=ckH;if(bDo)X.bH=bH;if(dayDo){X.dayH=dayH;X.dayBase=DS.__base||{}}for(const[c]of delRows)delete X.del[c];X.rows=new Set(W.byCode.keys());X.mtime=Date.parse(r.modifiedTime);D.xl.modifiedTime=r.modifiedTime}
  else X.mtime=ft;
  X.seen=[...W.byCode.keys()].filter(c=>S.sites.has(c)).concat(add.filter(s=>S.sites.has(s.code)&&W.byCode.has(s.code)).map(s=>s.code));X.seen=[...new Set(X.seen)];X.err='';X.last=new Date();keepLocal();if(touched){refresh();if(S.sel)patchPanel();if(firstRead)toast('Οι αλλαγές από το Excel ήρθαν στον χάρτη')}xUI()}
 // Read-only from the workbook: visit day/stop from the "Visit plan" tab, and each site's Google Maps link
@@ -886,9 +890,53 @@ function nums(t,money){if(!t)return [];const k=money&&/(\d\s*(k|κ|χιλ)|χι�
 function ppm(s){const p=nums(s.qPrice,true).filter(n=>n>=10000),a=nums(s.qSurface).filter(n=>n>=15&&n<1000);if(!p.length||!a.length)return null;
  const lo=Math.round(Math.min(...p)/Math.min(...a)),hi=Math.round(Math.max(...p)/Math.max(...a));return lo===hi||p.length===1&&a.length===1?[lo]:[Math.min(lo,hi),Math.max(lo,hi)]}
 function phones(t){return [...new Set((String(t||'').match(/(?:\+30[\s-]?)?\d(?:[\s-]?\d){9}(?!\d)/g)||[]).map(x=>x.replace(/[\s-]/g,'')).filter(x=>/^(\+30)?(69|2)\d+$/.test(x)))]}
+// ---------- builders: who has which sites. Nothing extra to fill in: two sites belong to the same builder when their
+// contact fields share a phone number or an email, when they have the same company name (spelling, accents and ΑΕ/ΟΕ/ΕΕ
+// endings ignored), or when one contact field mentions the other site's code (e.g. "NI-050").
+// The engineer on the permit is only a hint (one engineer works for many builders), so it never joins sites.
+const codeIn=t=>[...String(t||'').toUpperCase().replace(/Ν/g,'N').replace(/Ι/g,'I').replace(/Ρ/g,'R').replace(/Ο/g,'O').replace(/Τ/g,'T').matchAll(/(?<![A-Z])([A-Z]{2,3})[\s-]?(\d{1,3})(?!\d)/g)].map(m=>m[1]+'-'+m[2].padStart(3,'0')).filter(c=>S.sites.has(c));
+const emailsIn=t=>(String(t||'').match(/[^\s,;:<>()\/]+@[^\s,;:<>()\/]+\.[a-z]{2,}/gi)||[]).map(x=>x.toLowerCase());
+const teeOf=s=>[...new Set([s.engineer,...(s.permits||[]).map(p=>p.engineer)].map(e=>(/TEE[:\s]*(\d+)/.exec(e||'')||[])[1]).filter(Boolean))];
+const coKey=t=>{const k=String(t||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f.]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/ (ΚΑΙ )?ΣΙΑ(?= |$)/g,' ').replace(/( (ΑΕ|ΟΕ|ΕΕ|ΕΠΕ|ΙΚΕ|ΜΕΠΕ|ΑΤΕ|LTD|SA|OE|AE|IKE))+\s*$/,'').replace(/\s+/g,' ').trim();return k.length>1?'co:'+k:''};
+function contactOf(s){const own=[s.contacts,s.phone].filter(Boolean).join('\n');
+ const ph=[...new Set(phones(own+'\n'+(s.notes||'')).map(x=>x.replace(/^\+30/,'')))],em=[...new Set(emailsIn(own+' '+(s.qEmail||'')))];
+ // digit runs that look like a phone number but have the wrong length
+ const bad=(own.match(/(?:\+30[\s-]?)?\d(?:[\s-]?\d){6,}/g)||[]).map(x=>x.replace(/[\s-]/g,'')).filter(x=>!phones(x).length);
+ // the name is what is written next to the number
+ let name='';if(ph.length||em.length||bad.length)for(const l of String(s.contacts||'').split('\n')){if(!/\d{7}|@/.test(l.replace(/[\s-]/g,'')))continue;
+  const t=l.replace(/\S+@\S+/g,' ').replace(/[+\d][\d\s-]{5,}/g,' ').replace(/[\/,;()]+/g,' ').replace(/\s+/g,' ').replace(/^[\s:.–-]+|[\s:.–-]+$/g,'');if(/\p{L}{3}/u.test(t)&&t.length<=40){name=t;break}}
+ return{ph,em,bad,name,co:String(s.qCompany||'').trim(),coK:coKey(s.qCompany),ref:codeIn(s.contacts).filter(c=>c!==s.code)}}
+function builders(){const info=new Map(),par=new Map(),find=x=>{while(par.get(x)!==x)x=par.get(x);return x},join=(a,b)=>{for(const x of [a,b])if(!par.has(x))par.set(x,x);par.set(find(a),find(b))};
+ for(const s of S.sites.values()){const c=contactOf(s);if(!(c.ph.length||c.em.length||c.bad.length||c.ref.length||c.coK))continue;info.set(s.code,c);join(s.code,s.code);for(const k of [...c.ph,...c.em,...c.ref,c.coK].filter(Boolean))join(s.code,k)}
+ const by=new Map();for(const s of S.sites.values()){if(!par.has(s.code))continue;const r=find(s.code);if(!by.has(r))by.set(r,{names:[],cos:[],ph:[],em:[],sites:[]});const g=by.get(r),c=info.get(s.code)||contactOf(s);g.sites.push(s);
+  for(const[k,v]of [['names',c.name?[c.name]:[]],['cos',c.co?[c.co]:[]],['ph',c.ph],['em',c.em]])for(const x of v)if(!g[k].some(y=>k==='cos'?coKey(y)===coKey(x):y.toLowerCase()===x.toLowerCase()))g[k].push(x)}
+ for(const g of by.values()){g.co=g.cos.join(' / ');g.name=[g.co,g.names.join(' / ')].filter(Boolean).join(' · ');g.sites.sort((a,b)=>(!!a.dropped)-(!!b.dropped)||a.code.localeCompare(b.code))}
+ return [...by.values()].sort((a,b)=>b.sites.length-a.sites.length||(!a.name)-(!b.name)||a.name.localeCompare(b.name,'el')||a.sites[0].code.localeCompare(b.sites[0].code))}
+function sameEngineer(s,skip=[]){const t=teeOf(s);return t.length?[...S.sites.values()].filter(o=>o.code!==s.code&&!skip.includes(o)&&!/^Duplicate/i.test(o.dropReason||'')&&teeOf(o).some(x=>t.includes(x))).sort((a,b)=>(!!a.dropped)-(!!b.dropped)||a.code.localeCompare(b.code)):[]}
+const fitCodes=l=>{const p=l.filter(o=>o.lat!=null).map(o=>[o.lat,o.lng]);if(p.length)map.fitBounds(p,{paddingTopLeft:[60,130],paddingBottomRight:[60,60+Math.max(0,$('map').getBoundingClientRect().bottom-(innerWidth<=820?$('panel').getBoundingClientRect().top:1e9))],maxZoom:17})};
+// Lines on the map from the open site: blue = same builder (phone, email, company), thin grey dots = only the same permit engineer
+const LNK={lay:L.layerGroup().addTo(map),same:new Set(),hint:new Set()};
+function links(){LNK.lay.clearLayers();LNK.same=new Set();LNK.hint=new Set();const s=S.sel&&S.sites.get(S.sel);if(!s)return;
+ const g=builders().find(x=>x.sites.includes(s)),mates=g?g.sites.filter(o=>o!==s):[],eng=sameEngineer(s,mates);for(const o of mates)LNK.same.add(o.code);for(const o of eng)LNK.hint.add(o.code);if(s.lat==null)return;
+ const ln=(o,st)=>o.lat!=null&&L.polyline([[s.lat,s.lng],[o.lat,o.lng]],{interactive:false,...st}).addTo(LNK.lay);
+ for(const o of eng)ln(o,{color:'#4b5563',weight:2,dashArray:'2 7',opacity:.8});for(const o of mates){ln(o,{color:'#fff',weight:7,opacity:.9});ln(o,{color:'#2563eb',weight:4})}}
+const siteLine=o=>[gr(stat(o)),o.qFloors?'όροφος '+o.qFloors:'',o.qSurface?o.qSurface+' τ.μ.':'',o.qPrice?o.qPrice+' €':''].filter(Boolean).join(' · ');
+const siteLink=o=>h('button',{type:'button',class:'bsite'+(o.dropped?' off':''),on:{click:()=>select(o.code)}},h('b',{text:o.code+' '+(o.address||'')}),h('span',{class:'sub',text:siteLine(o)}));
+const companies=()=>{const m=new Map();for(const s of S.sites.values()){const c=(s.qCompany||'').trim();if(c&&!m.has(coKey(c)))m.set(coKey(c),c)}return [...m.values()].sort((a,b)=>a.localeCompare(b,'el'))};
+function builderBox(s){const g=builders().find(x=>x.sites.includes(s)),mates=g?g.sites.filter(o=>o!==s):[],eng=sameEngineer(s,mates),c=contactOf(s);
+ return [c.bad.length?h('p',{class:'note',style:'margin:8px 0 0'},'⚠ Ελέγξτε τον αριθμό '+c.bad.join(', ')+': ένα ελληνικό τηλέφωνο έχει 10 ψηφία.'):'',
+  mates.length?h('div',{class:'bbox',id:'bSame'},h('b',{text:'👷 Ίδιος κατασκευαστής'+(g.name?': '+g.name:'')}),...mates.map(siteLink),h('button',{type:'button',class:'btn',style:'margin-top:8px',text:'Δείξε τα στον χάρτη',on:{click:()=>fitCodes([s,...mates])}})):'',
+  eng.length?h('details',{id:'bEng'},h('summary',{class:'sub',text:'Ίδιος μηχανικός στην άδεια ('+eng.length+'): ένδειξη, όχι βέβαιο'}),...eng.map(siteLink)):'']}
+// Excel tab "Κατασκευαστές", rewritten from the map: a row per site, grouped by builder, then the visited sites with no contact yet
+function builderSheet(){const H=['Κατασκευαστής / επαφή','Εταιρεία','Τηλέφωνα / email','Πόσα εργοτάξια','Κωδικός','Διεύθυνση','Κατάσταση','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','Παράδοση','Σημειώσεις','Λάθος αριθμός;','Ίδιος μηχανικός στην άδεια (ένδειξη, όχι βέβαιο)','Αυτόματο φύλλο: οι αλλαγές γράφονται στον χάρτη ή στο Apartments'];
+ const rows=[H],line=(a,co,b,n,s,g)=>rows.push([a,co,b,n,s.code,s.address||'',gr(stat(s)),s.qFloors||'',s.qSurface||'',s.qPrice||'',s.qDelivery||'',s.notes||'',contactOf(s).bad.join(', '),
+   sameEngineer(s,g).map(o=>{const c=contactOf(o),w=[c.name,...c.ph].filter(Boolean).join(' ');return o.code+' '+(o.address||'')+(w?' ('+w+')':'')}).join('; '),'']);
+ const seen=new Set();for(const g of builders())for(const s of g.sites){seen.add(s);line(g.names.join(' / ')||'(χωρίς όνομα)',g.co,[...g.ph,...g.em].join(', '),g.sites.length,s,g.sites)}
+ for(const s of [...S.sites.values()].filter(s=>!seen.has(s)&&['Visited','Shortlisted'].includes(stat(s))).sort((a,b)=>a.code.localeCompare(b.code)))line('— λείπει επαφή —','','','',s,[]);
+ return rows}
 function drawInfoCalc(){const box=$('infoCalc'),s=S.sites.get(S.sel);if(!box||!s)return;const r=ppm(s),ph=phones((s.contacts||'')+' '+(s.phone||'')),em=[...new Set(String(s.qEmail||'').match(/[^\s,;<>]+@[^\s,;<>]+\.[a-z]{2,}/gi)||[])],f=n=>n.toLocaleString('el-GR');
  box.replaceChildren(r?h('div',{class:'fact'},h('b',{text:'Τιμή ανά τ.μ.'+(r.length>1?' (εύρος, κατά προσέγγιση)':'')}),h('span',{text:r.map(f).join('–')+' €/τ.μ.'})):'',
-  ph.length||em.length?h('div',{class:'btns',style:'margin-top:6px'},...ph.map(n=>h('a',{class:'btn',href:'tel:'+n,text:'📞 '+n})),...em.map(m=>h('a',{class:'btn',href:'mailto:'+m,text:'✉️ '+m}))):'')}
+  ph.length||em.length?h('div',{class:'btns',style:'margin-top:6px'},...ph.map(n=>h('a',{class:'btn',href:'tel:'+n,text:'📞 '+n})),...em.map(m=>h('a',{class:'btn',href:'mailto:'+m,text:'✉️ '+m}))):'',...builderBox(s))}
 function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  if(!s){pb.replaceChildren(h('p',{class:'note',text:'Πατήστε μια πινέζα στον χάρτη για να ανοίξει η καρτέλα της. Η Λίστα δείχνει όλα τα εργοτάξια και τα Φίλτρα τα περιορίζουν.'}));return}
  const ro=!(S.live&&S.canWrite);
@@ -912,9 +960,12 @@ function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  // first details, typed in from a phone call or an ad (also columns in the Excel Apartments tab)
  const txt=(f,label,ph,wide)=>h('label',{class:wide?'wide':null},label,h('input',{id:'f-'+f,'data-f':f,type:'text',placeholder:ph,disabled:ro,value:s[f]||'',on:{input:e=>{save(s.code,{[f]:e.target.value.trim()?e.target.value:null});drawInfoCalc()}}}));
  const calc=h('div',{class:'wide',id:'infoCalc'});
+ // same company name = same builder; the names already used are suggested, so the spelling stays the same
+ const coInp=txt('qCompany','Κατασκευαστική εταιρεία','π.χ. όπως γράφει η πινακίδα του έργου',true);coInp.querySelector('input').setAttribute('list','coList');coInp.append(h('datalist',{id:'coList'},...companies().map(c=>h('option',{value:c}))));
  const info=h('div',{class:'form'},txt('qFloors','Διαθέσιμοι όροφοι','π.χ. 2ος, 4ος, ρετιρέ'),txt('qSurface','Εμβαδόν (τ.μ.)','π.χ. 85 ή 75–110'),txt('qPrice','Τιμή (€)','π.χ. 280.000 ή 250–320 χιλ.'),txt('qVisit','Διαθεσιμότητα για επίσκεψη','π.χ. Σάββατο 10–13, με ραντεβού'),txt('qDelivery','Ημερομηνία παράδοσης','π.χ. Ιούνιος 2027'),txt('qExtras','Τιμή θέσης στάθμευσης / αποθήκης','π.χ. θέση 15.000, αποθήκη 5.000'),txt('qEnergy','Ενεργειακή κλάση','π.χ. Α+'),txt('qEmail','Email','π.χ. sales@...'),
-  ta('contacts','Τηλέφωνα / επαφές',s.phone?'Από το φύλλο: '+s.phone:'π.χ. Κατασκευαστής: Νίκος 69xxxxxxxx'),calc);
+  coInp,ta('contacts','Τηλέφωνα / επαφές',s.phone?'Από το φύλλο: '+s.phone:'π.χ. Κατασκευαστής: Νίκος 69xxxxxxxx'),calc);
  info.querySelector('#f-contacts').addEventListener('input',()=>drawInfoCalc());
+ for(const f of ['contacts','qCompany'])info.querySelector('#f-'+f).addEventListener('change',()=>refresh());
  {const em=info.querySelector('#f-qEmail');em.type='email';em.inputMode='email';em.autocomplete='off'}
  setTimeout(drawInfoCalc,0);
  // files
