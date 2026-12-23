@@ -646,6 +646,13 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
     h('p',{class:'sub',text:'Αν πατήσετε Άκυρο, μένουν στον χάρτη και τα δικά σας εργοτάξια ξαναμπαίνουν στο Excel.'}));
    const cx=document.querySelector('#dlgBox .btn:not(.danger)');if(cx)cx.addEventListener('click',()=>{X.hold.clear();X.seen=null;soon(500)})}}
  const delRows=[];for(const c of Object.keys(X.del)){const row=W.byCode.get(c);if(row&&!S.sites.has(c)){delRows.push([c,row]);W.byCode.delete(c)}else delete X.del[c]}
+ // rows typed straight into Apartments with a new code and a "Pin position" become pins (and get a Drive folder);
+ // a code deleted on the map is never brought back this way
+ {const pc=[...W.hdr.getElementsByTagNameNS(XNS,'c')].find(c=>/^Pin position/.test(String(cellVal(c,W.SS)??'').trim()));
+  if(pc){const pn=cref(pc);for(const[code,row]of W.byCode){if(S.sites.has(code)||(OV[code]&&OV[code].__deleted)||!/^[A-Z]{2,3}-\d+$/.test(code))continue;
+   const loc=parseLoc(String(cellVal(row.cells[pn],W.SS)??''));if(!loc)continue;const addr=W.cols.address?String(cellVal(row.cells[W.cols.address],W.SS)??'').trim():'';const pre=code.split('-')[0];
+   createSite({code,address:addr,lat:loc.la,lng:loc.ln,kind:'custom',status:'To visit',area:pre==='IR'?'Irakleio':pre==='NI'?'Nea Ionia':pre,locSrc:'Excel pin position',folder:(code+' '+addr).trim().replace(/[\\/:*?"<>|]/g,'-'),created:new Date().toISOString()});
+   upsertMarker(S.sites.get(code));touched=true;extra=true}}}
  X.rows=new Set(W.byCode.keys());
  for(const[code,row]of W.byCode){const s=S.sites.get(code);if(!s)continue;const B=X.base[code]||(X.base[code]={}),P=X.pend[code]||{},patch={};
   for(const k of XK){const col=W.cols[k];if(!col)continue;const ev=xNorm(k,cellVal(row.cells[col],W.SS)),mv=mapVal(s,k);
