@@ -223,6 +223,9 @@ const VIEW=['Building close','Building far','Open street','Park','School'];
 const BACK=VIEW;
 const OPTS={front:VIEW,back:BACK,facing:['N','NE','E','SE','S','SW','W','NW'],noise:['Quiet','Moderate','Loud'],sun:['No','Partly','Yes']};
 const LBL={front:'Η πρόσοψη στον δρόμο βλέπει σε',back:'Η πίσω όψη βλέπει σε',facing:'Τα κύρια μπαλκόνια βλέπουν',noise:'Θόρυβος',sun:'Ήλιος κρυμμένος από ψηλότερα κτίρια'};
+// A day section of the Visit plan can be a group with its own name: "Day 4 – Μεσίτες: ..." shows as "Μεσίτες" instead of "Ημέρα 4"
+let DAYN={};try{DAYN=JSON.parse(localStorage.getItem('aptmap-daynames')||'{}')||{}}catch(e){}
+const dayName=(d,short)=>DAYN[d]||(short?'Ημ. ':'Ημέρα ')+d;
 const DAYC={1:'#0b5cad',2:'#c2410c',3:'#7c3aed',4:'#0f9d8a'};
 const C={g:'#1f9e5a',a:'#e89f0c',r:'#d7263d',p:'#7c3aed',n:'#8a939c',fb:'#2563eb',fp:'#9333ea',fg:'#9ca3af'};
 // Future metro (Line 4 etc.): its own colours, so it never looks like today's metro
@@ -254,7 +257,7 @@ const LEG={future:[['fb','Μελλοντικό μετρό ≤10 λεπτά'],['f
  stage:[['#7b5ea7','Πρώιμη ένδειξη'],['#3b82c4','1 Μόνο έγκριση'],['#1f9e5a','2 Εκδόθηκε άδεια'],['#e89f0c','3 Υπό κατασκευή'],['#d7263d','4 Σχεδόν έτοιμο']],rating:[['#1f9e5a','5'],['#7cbf3a','4'],['#e8c20c','3'],['#ef7d22','2'],['#d7263d','1'],['n','χωρίς βαθμολογία']],day:[['#0b5cad','Ημέρα 1'],['#c2410c','Ημέρα 2'],['#7c3aed','Ημέρα 3'],['#0f9d8a','Ημέρα 4'],['n','εκτός προγράμματος']],sun:[['g','6 ώρες/ημέρα ή περισσότερο τον χειμώνα'],['a','3–6 ώρες'],['r','κάτω από 3 ώρες'],['n','δεν υπολογίστηκε']]};
 // Status filter chips on the map (same filter as in the Filters tab); none selected = all
 function stChips(){const b=$('stChips');if(!b)return;b.replaceChildren(...STATUS.map(x=>h('button',{type:'button','aria-pressed':S.f.status.has(x),title:gr(x),on:{click:()=>{S.f.status.has(x)?S.f.status.delete(x):S.f.status.add(x);refresh();if(S.f.status.size&&visible().length)fitAll(true)}}},h('span',{text:gr(x).replace('Στη λίστα προτίμησης','Προτίμηση')}),h('b',{text:String([...S.sites.values()].filter(s=>stat(s)===x&&passEx(s,'status')).length)}))))}
-function legend(){stChips();$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>h('div',null,h('span',{class:'dot',style:'background:'+(C[k]||k)}),t)),h('div',{style:'margin-top:4px;color:var(--mute)'},h('span',{class:'st',text:'Ⓜ'}),' σταθμός ηλεκτρικού'),h('div',{style:'color:var(--mute)'},h('span',{class:'st fut',text:'Ⓜ'}),' μελλοντικός σταθμός'),h('div',{class:'w'},h('span',{class:'dot',style:'background:#d1d5db;box-shadow:0 0 0 1px #555'}),'× απορρίφθηκε · ✓ επισκέφθηκα · ★ προτίμηση'),h('div',{class:'w'},h('span',{class:'dot',style:'background:#9ca3af;opacity:.6;width:7px;height:7px'}),'μικρή γκρι = εκτός φίλτρου (για προσανατολισμό)'));dayBar();ovw()}
+function legend(){stChips();$('legend').replaceChildren(...LEG[S.colorBy].map(([k,t])=>[k,S.colorBy==='day'?t.replace(/^Ημέρα (\d+)$/,(m,d)=>dayName(d)):t]).map(([k,t])=>h('div',null,h('span',{class:'dot',style:'background:'+(C[k]||k)}),t)),h('div',{style:'margin-top:4px;color:var(--mute)'},h('span',{class:'st',text:'Ⓜ'}),' σταθμός ηλεκτρικού'),h('div',{style:'color:var(--mute)'},h('span',{class:'st fut',text:'Ⓜ'}),' μελλοντικός σταθμός'),h('div',{class:'w'},h('span',{class:'dot',style:'background:#d1d5db;box-shadow:0 0 0 1px #555'}),'× απορρίφθηκε · ✓ επισκέφθηκα · ★ προτίμηση'),h('div',{class:'w'},h('span',{class:'dot',style:'background:#9ca3af;opacity:.6;width:7px;height:7px'}),'μικρή γκρι = εκτός φίλτρου (για προσανατολισμό)'));dayBar();ovw()}
 
 
 // ---------- Greek display (stored values stay as in the spreadsheet)
@@ -329,7 +332,7 @@ function visible(){return [...S.sites.values()].filter(s=>s.lat!=null&&pass(s))}
 function dayBar(){const b=$('dayBar');if(!b)return;const days=[...new Set([...S.sites.values()].map(s=>s.day).filter(Boolean))].sort((a,b)=>a-b),d1=dayOne();
  const all=h('button',{type:'button','aria-pressed':!S.f.day.size,text:'Όλες οι ημέρες',on:{click:()=>{S.f.day=new Set();refresh();if(S.tab==='filters')renderFilters(true)}}});
  b.replaceChildren(all,...days.map(d=>{const n=[...S.sites.values()].filter(s=>String(s.day)===String(d)&&passEx(s,'day')),dr=n.filter(s=>s.dropped).length;
-  return h('button',{type:'button','aria-pressed':d1===String(d),title:n.length+' εργοτάξια, '+dr+' απορρίφθηκαν',on:{click:()=>{S.f.day=new Set([String(d)]);refresh();fitAll(true);if(S.tab==='filters')renderFilters(true)}}},h('span',{class:'dot',style:'background:'+(DAYC[d]||'#888')}),'Ημ. '+d,h('span',{class:'sub',style:'font-weight:600;opacity:.75',text:(n.length-dr)+(dr?' · ×'+dr:'')}))}))}
+  return h('button',{type:'button','aria-pressed':d1===String(d),title:n.length+' εργοτάξια, '+dr+' απορρίφθηκαν',on:{click:()=>{S.f.day=new Set([String(d)]);refresh();fitAll(true);if(S.tab==='filters')renderFilters(true)}}},h('span',{class:'dot',style:'background:'+(DAYC[d]||'#888')}),dayName(d,true),h('span',{class:'sub',style:'font-weight:600;opacity:.75',text:(n.length-dr)+(dr?' · ×'+dr:'')}))}))}
 function ovw(){const box=$('ovw');if(!box||!map)return;const show=map.getZoom()>=15;box.style.display=show?'block':'none';if(!show)return;
  const pts=[...S.sites.values()].filter(s=>s.lat!=null);if(!pts.length)return;let a=90,b2=-90,c=180,d=-180;for(const s of pts){a=Math.min(a,s.lat);b2=Math.max(b2,s.lat);c=Math.min(c,s.lng);d=Math.max(d,s.lng)}
  const cv=box.querySelector('canvas'),g=cv.getContext('2d'),W=cv.width,H=cv.height,pad=22,k=Math.cos(((a+b2)/2)*Math.PI/180),sx=(W-2*pad)/((d-c)*k||1),sy=(H-2*pad-14)/((b2-a)||1),sc=Math.min(sx,sy);
@@ -711,15 +714,16 @@ async function xSheet(W,name){const sh=[...W.wb.getElementsByTagNameNS(XNS,'shee
   for(const hl of doc.getElementsByTagNameNS(XNS,'hyperlink')){const id=hl.getAttributeNS(RNS,'id');if(id&&t[id])links[hl.getAttribute('ref').split(':')[0]]=t[id]}}
  return{doc,links}}
 function xLinkOf(c,links,SS){if(!c)return null;const r=c.getAttribute('r');if(links[r])return links[r];const f=c.getElementsByTagNameNS(XNS,'f')[0];const m=f&&/HYPERLINK\(\s*"([^"]+)"/i.exec(f.textContent);if(m)return m[1];const v=cellVal(c,SS);return typeof v==='string'&&/^https?:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(v.trim())?v.trim():null}
-async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=false;
+async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=false;const names={};
  for(const name of ['Visit plan','New buildings','Early leads 2026']){const sh=await xSheet(W,name);if(!sh)continue;let cols=null,day=null;
   for(const r of sh.doc.getElementsByTagNameNS(XNS,'row')){const cells={};for(const c of r.getElementsByTagNameNS(XNS,'c'))cells[cref(c)]=c;
-   const first=cellVal(cells[1],W.SS);const dm=typeof first==='string'&&/^\s*(?:Day|Ημέρα)\s*(\d+)/i.exec(first);if(dm){day=+dm[1];continue}if(typeof first==='string'&&/^\s*(Not |Out |Dropped|Δεν|Απορρ|Εκτός)/i.test(first)){day=null;continue}
+   const first=cellVal(cells[1],W.SS);const dm=typeof first==='string'&&/^\s*(?:Day|Ημέρα)\s*(\d+)/i.exec(first);if(dm){day=+dm[1];const nm=/^\s*(?:Day|Ημέρα)\s*\d+\s*[–—-]\s*(Μεσίτες)/i.exec(first);if(name==='Visit plan'&&nm)names[day]=nm[1];continue}if(typeof first==='string'&&/^\s*(Not |Out |Dropped|Δεν|Απορρ|Εκτός)/i.test(first)){day=null;continue}
    const vals=Object.entries(cells).map(([n,c])=>[+n,String(cellVal(c,W.SS)??'').trim()]);
    if(vals.some(([,v])=>v==='Site code')){cols={};for(const[n,v]of vals){if(v==='Site code')cols.code=n;if(v==='Stop')cols.stop=n;if(/^(Map|Google Maps)$/i.test(v))cols.map=n}continue}
    if(!cols||!cols.code)continue;const code=String(cellVal(cells[cols.code],W.SS)??'').trim();if(!S.sites.has(code))continue;
    if(name==='Visit plan'&&day&&cols.stop){const st=parseInt(cellVal(cells[cols.stop],W.SS));if(st>0){plan.set(code,{day,stop:st});havePlan=true}}
    if(cols.map&&!link.has(code)){const u=xLinkOf(cells[cols.map],sh.links,W.SS);if(u)link.set(code,u)}}}
+ if(havePlan&&JSON.stringify(names)!==JSON.stringify(DAYN)){DAYN=names;try{localStorage.setItem('aptmap-daynames',JSON.stringify(DAYN))}catch(e){}dayBar();legend();if(S.tab==='filters')renderFilters(true)}
  let n=0;for(const s of S.sites.values()){const p={};
   // the Visit plan decides every site's day and stop, sites added on the map included (not listed = no day)
   if(havePlan){const d=plan.get(s.code)||{day:null,stop:null};if((s.day??null)!==d.day)p.day=d.day;if((s.stop??null)!==d.stop)p.stop=d.stop}
@@ -973,15 +977,18 @@ const coKey=t=>{const k=String(t||'').toUpperCase().normalize('NFD').replace(/[\
 function nameOf(r){for(const l of r.raw.split('\n')){if(!/\d{7}|@/.test(l.replace(/[\s-]/g,''))&&!r.em)continue;
   const t=l.replace(/\S+@\S+/g,' ').replace(/[+\d][\d\s-]{5,}/g,' ').replace(/(?<!\p{L})\p{L}{2,3}[\s-]?\d{1,3}(?!\d)/gu,' ').replace(/[\/,()]+/g,' ').replace(/\s+/g,' ').replace(/^[\s:.–-]+|[\s:.–-]+$/g,'');if(/\p{L}{3}/u.test(t)&&t.length<=40)return t}return ''}
 const telKey=x=>x.replace(/[\s-]/g,'').replace(/^\+30/,'');
+// An estate agent (a contact row that says "μεσίτης" / "μεσιτικό") sells for many builders: the number never joins two sites
+const isAgent=t=>/μεσ[ιί]τ/i.test(String(t||''));
 function contactOf(s){const own=[s.contacts,s.phone].filter(Boolean).join('\n');
  const ph=[...new Set(phones(own+'\n'+(s.notes||'')).map(x=>x.replace(/^\+30/,'')))],em=[...new Set(emailsIn(own+' '+(s.qEmail||'')))];
  // digit runs that look like a phone number but have the wrong length
  const bad=(own.match(/(?:\+30[\s-]?)?\d(?:[\s-]?\d){6,}/g)||[]).map(x=>x.replace(/[\s-]/g,'')).filter(x=>!phones(x).length);
  // names: the text next to each number or email, one per person (a person = one contact row)
  const names=[];for(const r of consOf(s)){const t=nameOf(r);if(t)names.push(t)}
- return{ph,em,bad,names,co:String(s.qCompany||'').trim(),coK:coKey(s.qCompany),ref:codeIn(s.contacts).filter(c=>c!==s.code)}}
+ const ag=new Set();for(const r of consOf(s))if(isAgent(r.raw))for(const k of [...phones(r.raw).map(telKey),...emailsIn(r.em+' '+r.raw)])ag.add(k);
+ return{ph,em,bad,names,ag,co:String(s.qCompany||'').trim(),coK:coKey(s.qCompany),ref:codeIn(s.contacts).filter(c=>c!==s.code)}}
 function builders(){const info=new Map(),par=new Map(),find=x=>{while(par.get(x)!==x)x=par.get(x);return x},join=(a,b)=>{for(const x of [a,b])if(!par.has(x))par.set(x,x);par.set(find(a),find(b))};
- for(const s of S.sites.values()){const c=contactOf(s);if(!(c.ph.length||c.em.length||c.bad.length||c.ref.length||c.coK))continue;info.set(s.code,c);join(s.code,s.code);for(const k of [...c.ph,...c.em,...c.ref,c.coK].filter(Boolean))join(s.code,k)}
+ for(const s of S.sites.values()){const c=contactOf(s);if(!(c.ph.length||c.em.length||c.bad.length||c.ref.length||c.coK))continue;info.set(s.code,c);join(s.code,s.code);for(const k of [...c.ph,...c.em,...c.ref,c.coK].filter(k=>k&&!c.ag.has(k)))join(s.code,k)}
  const by=new Map();for(const s of S.sites.values()){if(!par.has(s.code))continue;const r=find(s.code);if(!by.has(r))by.set(r,{names:[],cos:[],ph:[],em:[],sites:[]});const g=by.get(r),c=info.get(s.code)||contactOf(s);g.sites.push(s);
   for(const[k,v]of [['names',c.names],['cos',c.co?[c.co]:[]],['ph',c.ph],['em',c.em]])for(const x of v)if(!g[k].some(y=>k==='cos'?coKey(y)===coKey(x):y.toLowerCase()===x.toLowerCase()))g[k].push(x)}
  for(const g of by.values()){g.co=g.cos.join(' / ');g.name=[g.co,g.names.join(' / ')].filter(Boolean).join(' · ');g.sites.sort((a,b)=>(!!a.dropped)-(!!b.dropped)||a.code.localeCompare(b.code))}
@@ -1005,10 +1012,10 @@ function builderBox(s){const g=builders().find(x=>x.sites.includes(s)),mates=g?g
 // dropped sites too. Matching is by digits only, never by name.
 function phoneBook(){const m=new Map(),grp=new Map();for(const g of builders())for(const s of g.sites)grp.set(s.code,g);
  for(const s of [...S.sites.values()].sort((a,b)=>(!!a.dropped)-(!!b.dropped)||a.code.localeCompare(b.code))){const c=contactOf(s),R=consOf(s);
-  for(const k of new Set([...c.ph,...c.em,...c.bad])){if(!m.has(k))m.set(k,{key:k,bad:c.bad.includes(k),names:[],cos:[],sites:[]});const e=m.get(k);e.sites.push(s);
+  for(const k of new Set([...c.ph,...c.em,...c.bad])){if(!m.has(k))m.set(k,{key:k,bad:c.bad.includes(k),names:[],cos:[],sites:[]});const e=m.get(k);e.sites.push(s);if(c.ag.has(k))e.agent=true;
    const r=R.find(r=>phones(r.raw).map(telKey).includes(k)||emailsIn(r.em+' '+r.raw).includes(k)||e.bad&&r.raw.replace(/[\s-]/g,'').includes(k)),n=r&&nameOf(r);
    if(n&&!e.names.some(x=>x.toLowerCase()===n.toLowerCase()))e.names.push(n);if(c.co&&!e.cos.some(x=>coKey(x)===c.coK))e.cos.push(c.co)}}
- for(const e of m.values()){e.name=e.names.join(' / ');e.co=e.cos.join(' / ');e.codes=e.sites.map(s=>s.code);e.all=(grp.get(e.codes[0])||{sites:e.sites}).sites}
+ for(const e of m.values()){e.name=e.names.join(' / ');e.co=e.cos.join(' / ');e.codes=e.sites.map(s=>s.code);e.all=e.agent?[]:(grp.get(e.codes[0])||{sites:e.sites}).sites}
  return [...m.values()].sort((a,b)=>b.all.length-a.all.length||(!a.name)-(!b.name)||a.name.localeCompare(b.name,'el')||a.codes[0].localeCompare(b.codes[0])||a.key.localeCompare(b.key))}
 const TELTAB='Τηλέφωνα',TELH=['Τηλέφωνο / email','Όνομα','Εταιρεία','Κωδικοί εργοταξίων','Εργοτάξια με αυτό το τηλέφωνο','Όλα τα εργοτάξια του ίδιου κατασκευαστή','Έλεγχος','Από εργοτάξια που απορρίψατε','Γράψτε εδώ όνομα, εταιρεία ή κι άλλον κωδικό και περνούν στον χάρτη. Διαγραφή τηλεφώνου: στην καρτέλα του εργοταξίου.'];
 const siteTxt=s=>s.code+' '+(s.address||'')+' ('+gr(stat(s))+')';
@@ -1042,7 +1049,7 @@ function putContact(s0,key,name){const s=S.sites.get(s0.code),mail=key.includes(
 // remarks typed in the contacts field: what is left of each line without the number, the email and the name
 function contactNote(s){const names=contactOf(s).names;return String(s.contacts||'').split(/\n|;/).map(l=>{let t=l.replace(/[^\s,;:<>()\/]+@[^\s,;:<>()\/]+/g,' ').replace(/(?:\+30[\s-]?)?\d(?:[\s-]?\d){6,}/g,' ');for(const n of names)t=t.replace(n,()=>' ');return t.replace(/^[\s,:–-]+|[\s,:–-]+$/g,'')}).filter(t=>/\p{L}{2}/u.test(t)).join('\n')}
 // Excel tab "Κατασκευαστές": builders and the sites of interest in one place (it replaced the old "Look further" tab).
-// Of interest = not dropped and with a phone or email. Seen sites without a contact stay out (they are in Apartments and the day tabs);
+// Of interest = not dropped and with a phone or email that is not only an estate agent's (agents are in "Τηλέφωνα"). Seen sites without a contact stay out (they are in Apartments and the day tabs);
 // what is known about dropped sites is in "Τηλέφωνα". Rows you type without a site code are your own contacts: they stay as you wrote them.
 const BLDTAB='Κατασκευαστές',BLDH=['Κατασκευαστής / επαφή','Εταιρεία','Τηλέφωνα / email','Κωδικός','Διεύθυνση','Κατάσταση','Βαθμός','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','€/τ.μ.','Παράδοση','Σημειώσεις','Επισκέψεις','Άλλα εργοτάξια του ίδιου','Διαθεσιμότητα επίσκεψης','Στάθμευση / αποθήκη','Ενεργειακή κλάση','Μετρό','Μελλοντικό μετρό','Πρόσοψη βλέπει σε','Πίσω όψη βλέπει σε','Μπαλκόνια','Θόρυβος','Ήλιος κρυμμένος','Λέξεις-κλειδιά','Google Maps','Φάκελος Drive','Φάκελος','Ίδιος μηχανικός στην άδεια (ένδειξη, όχι βέβαιο)','Αυτόματο φύλλο: οι αλλαγές γράφονται στον χάρτη ή στο Apartments. Γραμμή χωρίς κωδικό = δική σας επαφή, μένει όπως τη γράφετε.'];
 function builderSheet(){const H=BLDH,rows=[H],kind=new Map([[H,'head']]),line=(a,co,tel,s,g)=>{const r=ppm(s),nm=dirOf(s),gl=s.lat!=null||s.gmLink?gm(s):'',others=g.filter(o=>o!==s);
@@ -1051,7 +1058,7 @@ function builderSheet(){const H=BLDH,rows=[H],kind=new Map([[H,'head']]),line=(a
     sameEngineer(s,g).map(o=>{const c=contactOf(o),w=[...c.names,...c.ph].filter(Boolean).join(' ');return o.code+' '+(o.address||'')+(w?' ('+w+')':'')}).join('\n'),''];
    rows.push(row);kind.set(row,stat(s)==='Shortlisted'?'star':others.length?'multi':'body')};
  const rank=s=>stat(s)==='Shortlisted'?0:stat(s)==='Visited'?1:2;
- const G=builders().map(g=>({g,on:g.sites.filter(s=>!s.dropped).sort((a,b)=>rank(a)-rank(b)||a.code.localeCompare(b.code))})).filter(x=>x.on.length&&(x.g.ph.length||x.g.em.length||x.on.some(s=>contactOf(s).bad.length)));
+ const G=builders().map(g=>({g,on:g.sites.filter(s=>!s.dropped).sort((a,b)=>rank(a)-rank(b)||a.code.localeCompare(b.code))})).filter(x=>x.on.length&&x.g.sites.some(s=>{const c=contactOf(s);return c.bad.length||[...c.ph,...c.em].some(k=>!c.ag.has(k))}));
  G.sort((a,b)=>rank(a.on[0])-rank(b.on[0])||b.g.sites.length-a.g.sites.length||(!a.g.name)-(!b.g.name)||a.g.name.localeCompare(b.g.name,'el')||a.on[0].code.localeCompare(b.on[0].code));
  for(const{g,on}of G)for(const s of on)line(g.names.join(' / ')||'(χωρίς όνομα)',g.co,[...g.ph,...g.em,...contactOf(s).bad].join(', '),s,g.sites);
  for(const f of X.free){const row=H.map(k=>f[k]??'');rows.push(row);kind.set(row,'body')}
@@ -1069,7 +1076,7 @@ function drawInfoCalc(){const box=$('infoCalc'),s=S.sites.get(S.sel);if(!box||!s
 function renderSite(){const pb=$('pbody'),s=S.sites.get(S.sel);
  if(!s){pb.replaceChildren(h('p',{class:'note',text:'Πατήστε μια πινέζα στον χάρτη για να ανοίξει η καρτέλα της. Η Λίστα δείχνει όλα τα εργοτάξια και τα Φίλτρα τα περιορίζουν.'}));return}
  const ro=!(S.live&&S.canWrite);
- const head=h('div',{style:s.dropped?'opacity:.6':''},s.dropped?h('p',{class:'note',style:'margin:0 0 10px;font-weight:700;color:var(--ink)'},'Απορρίφθηκε'+(s.dropReason?': '+s.dropReason:'')):null,h('h2',{text:s.code}),h('div',{class:'addr',text:s.address||''}),h('div',{class:'sub',text:[gr(s.area),s.tk?('ΤΚ '+s.tk):null,s.day?('Ημέρα '+s.day+', στάση '+s.stop):'Εκτός προγράμματος επισκέψεων',s.kind==='early'?'Πρώιμη ένδειξη':null].filter(Boolean).join(' · ')}),
+ const head=h('div',{style:s.dropped?'opacity:.6':''},s.dropped?h('p',{class:'note',style:'margin:0 0 10px;font-weight:700;color:var(--ink)'},'Απορρίφθηκε'+(s.dropReason?': '+s.dropReason:'')):null,h('h2',{text:s.code}),h('div',{class:'addr',text:s.address||''}),h('div',{class:'sub',text:[gr(s.area),s.tk?('ΤΚ '+s.tk):null,s.day?(dayName(s.day)+', στάση '+s.stop):'Εκτός προγράμματος επισκέψεων',s.kind==='early'?'Πρώιμη ένδειξη':null].filter(Boolean).join(' · ')}),
   s.approx||/approx|street only/i.test(s.locSrc||'')?h('p',{class:'note',style:'margin-top:8px'},'Η θέση της πινέζας είναι κατά προσέγγιση ('+gr(s.locSrc||'')+'). Πατήστε «Μετακίνηση πινέζας» όταν μάθετε το ακριβές σημείο.'):null);
  const btns=h('div',{class:'btns'},s.lat!=null?h('a',{class:'btn pri',href:sv(s),target:'_blank',rel:'noopener',text:'Street View'}):null,
   h('button',{class:'btn',type:'button',text:'Μετακίνηση πινέζας',disabled:ro,on:{click:()=>startMode('move',s.code)}}),
@@ -1163,7 +1170,7 @@ function renderFilters(soft){const pb=$('pbody');const top=pb.scrollTop;const al
   h('fieldset',null,h('legend',{text:'Γρήγορες επιλογές'}),h('div',{class:'chips'},toggle('park3','Πάρκο ≤3 λεπτά με τα πόδια'),toggle('quiet','Όχι δίπλα σε γραμμές τρένου (≥60 m)'),toggle('sun6','Χειμωνιάτικος ήλιος ≥6 ώρες/ημέρα (πλευρά δρόμου)'),toggle('hideDropped','Απόκρυψη απορριφθέντων'))),
   h('fieldset',null,h('legend',{text:'Θέα από το διαμέρισμα (δικός σας έλεγχος επιτόπου)'}),chipset('view',[['g','Ανοιχτός δρόμος / πάρκο'],['p','Σχολείο'],['a','Κτίριο μακριά'],['r','Κτίριο κοντά'],['n','Δεν ελέγχθηκε ακόμη']])),
   h('fieldset',null,h('legend',{text:'Μετρό (με τα πόδια)'}),chipset('metro',[['g','≤10 λεπτά'],['a','10–15 λεπτά'],['r','πάνω από 15 λεπτά'],['n','Άγνωστο']])),
-  h('fieldset',null,h('legend',{text:'Ημέρα επίσκεψης'}),chipset('day',[['1','Ημέρα 1'],['2','Ημέρα 2'],['3','Ημέρα 3'],['4','Ημέρα 4'],['none','Εκτός προγράμματος']])),
+  h('fieldset',null,h('legend',{text:'Ημέρα επίσκεψης'}),chipset('day',[...['1','2','3','4'].map(d=>[d,dayName(d)]),['none','Εκτός προγράμματος']])),
   h('fieldset',null,h('legend',{text:'Στάδιο κατασκευής'}),chipset('stage',[['0','Πρώιμη ένδειξη'],['1','Μόνο έγκριση'],['2','Εκδόθηκε άδεια'],['3','Υπό κατασκευή'],['4','Σχεδόν έτοιμο']])),
   h('fieldset',null,h('legend',{text:'Ταιριάζει στο φίλτρο σας (4+ όροφοι, όχι μεζονέτα)'}),chipset('fit',[['Yes','Ναι'],['Check','Προς έλεγχο'],['No','Όχι'],['Early','Πρώιμη ένδειξη']])),
   h('fieldset',null,h('legend',{text:'Κατάσταση'}),chipset('status',STATUS.map(x=>[x,gr(x)]))),
