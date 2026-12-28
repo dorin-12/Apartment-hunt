@@ -123,6 +123,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 .talk textarea{min-height:110px}
 .vlist{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 10px;font-size:14px}.vit{display:inline-flex;align-items:center;background:var(--soft);border-radius:8px;padding:3px 8px}
 .con{display:grid;grid-template-columns:1fr 1.05fr 1.35fr 34px;gap:6px;align-items:center;margin-bottom:6px}.con input,.unit input{padding:0 8px!important;font-size:14px!important;min-width:0}.con.hd{font-size:12px;color:var(--mute);font-weight:700;margin-bottom:2px}.con .chip{min-height:34px;padding:0}
+.ads{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 8px}.ads .ad{min-height:34px;padding:0 10px;font-size:13px;display:inline-flex;align-items:center;text-decoration:none}.adEd{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;cursor:pointer;padding:8px 2px}
 @media(max-width:480px){.con{grid-template-columns:1fr 1fr 34px}.con>input:nth-child(3){grid-column:1/3}}
 .talk{grid-template-columns:1fr!important}
 .unit{display:grid;grid-template-columns:1fr 1fr 1.3fr 1fr 34px;gap:6px;align-items:center;margin-bottom:6px}.unit.hd{font-size:12px;color:var(--mute);font-weight:700;margin-bottom:2px}.unit .ppm{font-size:12px}.unit .chip{min-height:34px;padding:0}@media(max-width:480px){.talk{grid-template-columns:1fr}}
@@ -310,7 +311,7 @@ function steps(v){if(!v)return v;return [...String(v)].map(ch=>STEP[ch]||ch).joi
 function gr(v){if(v==null)return v;v=String(v);if(GX[v])return GX[v];for(const[re,to]of GP)v=v.replace(re,to);return v}
 // ---------- filters
 function tagsOf(s){return Array.isArray(s.tags)?s.tags:[]}
-function hay(s){return [gr(s.stage),gr(s.area),s.code,s.address,s.area,s.tk,s.engineer,s.notes,s.contacts,s.phone,s.qCompany,s.qFloors,s.qSurface,s.qPrice,s.qVisit,s.qDelivery,s.qExtras,s.qEnergy,s.qEmail,...tagsOf(s),...(s.permits||[]).map(p=>[p.desc,p.engineer,p.locality].join(' '))].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function hay(s){return [gr(s.stage),gr(s.area),s.code,s.address,s.area,s.tk,s.engineer,s.notes,s.contacts,s.phone,s.qCompany,s.qFloors,s.qSurface,s.qPrice,s.qVisit,s.qDelivery,s.qExtras,s.qEnergy,s.qEmail,s.qLink,...tagsOf(s),...(s.permits||[]).map(p=>[p.desc,p.engineer,p.locality].join(' '))].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
 function pass(s){const f=S.f;
  if(S.q){const q=S.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(!q.split(/\s+/).every(w=>hay(s).includes(w)))return false}
  if(f.day.size&&!f.day.has(String(s.day||'none')))return false;
@@ -421,9 +422,9 @@ function refresh(){links();for(const s of S.sites.values())upsertMarker(s);legen
 
 // ---------- Excel sync: the .xlsx inside the Sites folder <-> this map (two-way, Apartments tab)
 const XNS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun blocked',rating:'Rating',notes:'Notes',qFloors:'Floors available',qSurface:'Surface m²',qPrice:'Price €',contacts:'Phones / contacts',qCompany:'Builder company',qVisit:'Visit availability',qDelivery:'Delivery date',qExtras:'Parking / storage price',qEnergy:'Energy class',qEmail:'Email',back:'Back façade faces',facing:'Balconies face',tags:'Keywords',dropReason:'Drop reason',streetW:'Street width (m)',oppFloors:'Opposite building floors',myFloor:'My floor'},XK=Object.keys(XF);
+const XF={status:'Status',front:'Street façade faces',noise:'Noise',sun:'Sun blocked',rating:'Rating',notes:'Notes',qFloors:'Floors available',qSurface:'Surface m²',qPrice:'Price €',contacts:'Phones / contacts',qCompany:'Builder company',qVisit:'Visit availability',qDelivery:'Delivery date',qExtras:'Parking / storage price',qEnergy:'Energy class',qEmail:'Email',qLink:'Ad links',back:'Back façade faces',facing:'Balconies face',tags:'Keywords',dropReason:'Drop reason',streetW:'Street width (m)',oppFloors:'Opposite building floors',myFloor:'My floor'},XK=Object.keys(XF);
 // columns the map adds to the Apartments tab when they are missing (at the end of the header row)
-const XADD=['qFloors','qSurface','qPrice','contacts','qCompany','qVisit','qDelivery','qExtras','qEnergy','qEmail','back','facing','tags','dropReason','streetW','oppFloors','myFloor'];
+const XADD=['qFloors','qSurface','qPrice','contacts','qCompany','qVisit','qDelivery','qExtras','qEnergy','qEmail','qLink','back','facing','tags','dropReason','streetW','oppFloors','myFloor'];
 const XNUM=new Set(['streetW','oppFloors','myFloor']);
 const X={free:[],dayBase:{},dictBase:{},dictExtra:[],del:{},seen:null,hold:new Set(),fh:null,name:'',mtime:-1,base:{},pend:{},rows:new Set(),busy:false,err:'',open:false,none:false,last:null,backed:false,again:false};
 const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -665,6 +666,7 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
    else if(mv!==ev)P[k]={v:mv,t:Date.now()}}
   if(Object.keys(P).length)X.pend[code]=P;else delete X.pend[code];
   if(Object.keys(patch).length){applyX(code,patch);touched=true}}
+ try{if(adFill())touched=true}catch(e){console.warn('ads',e)}
  try{if(await xPlanLinks(W))touched=true}catch(e){console.warn('plan/links',e)}
  const add=[...S.sites.values()].filter(s=>s.kind==='custom'&&!W.byCode.has(s.code)&&!X.hold.has(s.code));
  // one-way extras: Drive folder link and visit times
@@ -684,8 +686,8 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
  const BS=builderSheet(),PS=phoneSheet(),bH=JSON.stringify([BS.rows,PS.rows]),bDo=bH!==X.bH,oldTab=[...W.wb.getElementsByTagNameNS(XNS,'sheet')].some(x=>x.getAttribute('name')==='Look further');
  const ckDo=window.CK_SCHEMA&&ckH!==X.ckH&&(ckH!=='[]'||[...W.wb.getElementsByTagNameNS(XNS,'sheet')].some(s=>s.getAttribute('name')==='Φύλλα επίσκεψης'));if(window.CK_SCHEMA&&!ckDo)X.ckH=ckH;
  if((Object.keys(X.pend).some(c=>W.byCode.has(c))||add.length||extra||W.colAdded||delRows.length||ckDo||dayDo||bDo||oldTab)&&!X.open){
-  if(dayDo)for(const nm of dayStale)await xPutSheet(W,nm,sheetXml([DAYH],[6,9,28,12,7,14,11,14,9,13,16,10,24,22,20,22,26,16,16,10,10,10,18,40,22,10,10]));
-  if(dayDo)for(const[nm,rows]of Object.entries(DS))await xPutSheet(W,nm,sheetXml(rows,[6,9,28,12,7,14,11,14,9,13,16,10,24,22,20,22,26,16,16,10,10,10,18,40,22,10,10]));
+  if(dayDo)for(const nm of dayStale)await xPutSheet(W,nm,sheetXml([DAYH],[6,9,28,12,7,14,11,14,9,13,16,10,24,22,40,20,22,26,16,16,10,10,10,18,40,22,10,10]));
+  if(dayDo)for(const[nm,rows]of Object.entries(DS))await xPutSheet(W,nm,sheetXml(rows,[6,9,28,12,7,14,11,14,9,13,16,10,24,22,40,20,22,26,16,16,10,10,10,18,40,22,10,10]));
   if(bDo){const st=await xStyles(W);await xPutSheet(W,TELTAB,sheetXml(PS.rows,[18,24,26,22,46,46,34,60,44],(r,i)=>st[i?PS.sty(r):'head']));await xPutSheet(W,BLDTAB,sheetXml(BS.rows,[24,22,24,9,30,16,8,13,12,12,11,13,44,26,40,22,18,11,24,30,16,16,12,11,12,18,10,10,44,46,34],(r,i)=>st[i?BS.sty(r):'head']))}
   if(oldTab){if(D.mapDir&&!X.oldBk){await upFile('backup before merging Look further '+D.xl.name,D.mapDir,new Blob([await getBytes(D.xl.id)]),'application/octet-stream');X.oldBk=true}await xDropSheet(W,'Look further')}
   if(ckDo){const d=ckSheetData();await xPutSheet(W,'Φύλλα επίσκεψης',sheetXml(d.a,[10,30,14]));await xPutSheet(W,'Διαμερίσματα',sheetXml(d.u,[10,30,9,11,11,6,6,12,14,13,10,30]))}
@@ -734,13 +736,13 @@ async function xPlanLinks(W){const plan=new Map(),link=new Map();let havePlan=fa
   if(Object.keys(p).length){save(s.code,p,true);n++}}
  return n>0}
 // One sheet per visit day ("Ημέρα N"), rewritten from the map: everything known about each stop, in visit order
-const DAYK={'Βαθμός':'rating','Διαθέσιμοι όροφοι':'qFloors','Εμβαδόν τ.μ.':'qSurface','Τιμή €':'qPrice','Παράδοση':'qDelivery','Στάθμευση / αποθήκη':'qExtras','Ενεργειακή κλάση':'qEnergy','Τηλέφωνα / επαφές':'contacts','Email':'qEmail','Διαθεσιμότητα επίσκεψης':'qVisit','Μπαλκόνια':'facing','Λέξεις-κλειδιά':'tags','Σημειώσεις':'notes'};
-const DAYH=['Στάση','Κωδικός','Διεύθυνση','Κατάσταση','Βαθμός','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','€/τ.μ.','Παράδοση','Στάθμευση / αποθήκη','Ενεργειακή κλάση','Τηλέφωνα / επαφές','Email','Διαθεσιμότητα επίσκεψης','Μετρό','Μελλοντικό μετρό','Πρόσοψη βλέπει σε','Πίσω όψη βλέπει σε','Μπαλκόνια','Θόρυβος','Ήλιος κρυμμένος','Λέξεις-κλειδιά','Σημειώσεις','Επισκέψεις','Google Maps','Φάκελος Drive'];
+const DAYK={'Βαθμός':'rating','Διαθέσιμοι όροφοι':'qFloors','Εμβαδόν τ.μ.':'qSurface','Τιμή €':'qPrice','Παράδοση':'qDelivery','Στάθμευση / αποθήκη':'qExtras','Ενεργειακή κλάση':'qEnergy','Τηλέφωνα / επαφές':'contacts','Email':'qEmail','Αγγελίες':'qLink','Διαθεσιμότητα επίσκεψης':'qVisit','Μπαλκόνια':'facing','Λέξεις-κλειδιά':'tags','Σημειώσεις':'notes'};
+const DAYH=['Στάση','Κωδικός','Διεύθυνση','Κατάσταση','Βαθμός','Διαθέσιμοι όροφοι','Εμβαδόν τ.μ.','Τιμή €','€/τ.μ.','Παράδοση','Στάθμευση / αποθήκη','Ενεργειακή κλάση','Τηλέφωνα / επαφές','Email','Αγγελίες','Διαθεσιμότητα επίσκεψης','Μετρό','Μελλοντικό μετρό','Πρόσοψη βλέπει σε','Πίσω όψη βλέπει σε','Μπαλκόνια','Θόρυβος','Ήλιος κρυμμένος','Λέξεις-κλειδιά','Σημειώσεις','Επισκέψεις','Google Maps','Φάκελος Drive'];
 function daySheets(){const by={},base={};for(const s of S.sites.values()){if(!s.day)continue;(by[s.day]||(by[s.day]=[])).push(s)}
  const H=DAYH;
  const out={};for(const d of Object.keys(by).sort((a,b)=>a-b)){const rows=[H];
   for(const s of by[d].sort((a,b)=>(a.stop||999)-(b.stop||999))){const r=ppm(s),nm=dirOf(s),gl=gm(s);
-   rows.push([s.stop||'',s.code,s.address||'',gr(stat(s)),xCellNum(s.rating||''),xCellNum(s.qFloors||''),xCellNum(s.qSurface||''),xCellNum(s.qPrice||''),xCellNum(r?r.join('–'):''),s.qDelivery||'',s.qExtras||'',s.qEnergy||'',[s.contacts,s.contacts?null:s.phone].filter(Boolean).join(' '),s.qEmail||'',s.qVisit||'',gr(s.metro||''),gr(s.metroFut||''),gr(s.front||''),gr(s.back||''),s.facing||'',gr(s.noise||''),gr(s.sun||''),tagsOf(s).join(', '),s.notes||'',visitText(s),
+   rows.push([s.stop||'',s.code,s.address||'',gr(stat(s)),xCellNum(s.rating||''),xCellNum(s.qFloors||''),xCellNum(s.qSurface||''),xCellNum(s.qPrice||''),xCellNum(r?r.join('–'):''),s.qDelivery||'',s.qExtras||'',s.qEnergy||'',[s.contacts,s.contacts?null:s.phone].filter(Boolean).join(' '),s.qEmail||'',s.qLink||'',s.qVisit||'',gr(s.metro||''),gr(s.metroFut||''),gr(s.front||''),gr(s.back||''),s.facing||'',gr(s.noise||''),gr(s.sun||''),tagsOf(s).join(', '),s.notes||'',visitText(s),
     gl?{f:'HYPERLINK("'+gl.replace(/"/g,'%22')+'","χάρτης")'}:'',nm&&D.dirs[nm]?{f:'HYPERLINK("'+folderUrl(D.dirs[nm])+'","φάκελος")'}:''])}
   out['Ημέρα '+d]=rows}
  for(const rows of Object.values(out))for(const r of rows.slice(1)){const b={};rows[0].forEach((hh,j)=>{const k=DAYK[hh];if(k)b[k]=xNorm(k,r[j])});base[r[1]]=b}
@@ -950,18 +952,39 @@ function drawUnits(box,s,ro,U0){let U=U0||unitsOf(s);const f=n=>n.toLocaleString
  box.replaceChildren(h('div',{class:'unit hd'},h('span',{text:'Όροφος'}),h('span',{text:'Εμβαδόν (τ.μ.)'}),h('span',{text:'Τιμή (€)'}),h('span',{text:'€/τ.μ.'}),h('span')),...U.map(row),
   ro?'':h('button',{type:'button',class:'btn',style:'margin-top:6px',text:'＋ Όροφος',on:{click:()=>{U=unitsOf(S.sites.get(s.code));if(!(U.length===1&&!U[0].f&&!U[0].a&&!U[0].p))U.push({f:'',a:'',p:''});drawUnits(box,s,ro,U);const ins=box.querySelectorAll('.unit:not(.hd)');ins[ins.length-1]?.querySelector('input')?.focus()}}}))}
 // Contacts: one row per person (name, phone, email). Stored as before: "contacts" holds "name, phone" per person and
-// qEmail the emails, rows joined with "; " in the same order. A row you don't edit keeps its text exactly as it was.
-function consOf(s){const C=s.contacts?String(s.contacts).split(USEP):[],E=s.qEmail?String(s.qEmail).split(USEP):[],n=Math.max(C.length,E.length,1);
+// qEmail the emails, qLink the ad links (several for one person: a space between), rows joined with "; " in the same order. A row you don't edit keeps its text exactly as it was.
+function consOf(s){const C=s.contacts?String(s.contacts).split(USEP):[],E=s.qEmail?String(s.qEmail).split(USEP):[],K=s.qLink?String(s.qLink).split(USEP):[],n=Math.max(C.length,E.length,K.length,1);
  return Array.from({length:n},(_,i)=>{const raw=C[i]||'',ph=phones(raw);let name=raw,tel='';if(ph.length===1){const m=raw.match(/(?:\+30[\s-]?)?\d(?:[\s-]?\d){9}(?!\d)/);if(m){tel=m[0];name=(raw.slice(0,m.index)+' '+raw.slice(m.index+m[0].length)).replace(/[\s,:–-]+$/,'').replace(/^[\s,:–-]+/,'').replace(/\s{2,}/g,' ').trim()}}
-  return {raw,name,tel,em:E[i]||'',ed:false}})}
+  return {raw,name,tel,em:E[i]||'',lk:K[i]||'',ed:false}})}
 function saveCons(code,R){const c=R.map(r=>(r.ed?[r.name.trim(),r.tel.trim()].filter(Boolean).join(', '):r.raw).replace(/;/g,',')),e=R.map(r=>(r.em||'').replace(/;/g,',').trim());
- const J=v=>v.some(Boolean)?v.join('; ').replace(/(;\s*)+$/,''):null;save(code,{contacts:J(c),qEmail:J(e)})}
+ const J=v=>v.some(Boolean)?v.join('; ').replace(/(;\s*)+$/,''):null;const k=J(R.map(r=>(r.lk||'').replace(/;/g,'%3B').trim())),p={contacts:J(c),qEmail:J(e)};
+ if(k!==((S.sites.get(code)||{}).qLink||null))p.qLink=k;save(code,p)}
+// ---------- ad links: which ad each number comes from
+const urlsIn=t=>[...new Set((String(t||'').match(/https?:\/\/[^\s;<>"]+/gi)||[]).map(u=>u.replace(/[.,)]+$/,'')))];
+const isAd=u=>/^https?:\/\/([\w-]+\.)*(spitogatos\.gr|xe\.gr)\//i.test(u);
+const adsInNotes=s=>urlsIn(s.notes).filter(isAd);
+// short name of a link: the website, then the floor written before it in the notes, else the ad number
+function adName(s,u){let host=u;try{host=new URL(u).hostname.replace(/^www\./,'')}catch(e){}
+ const n=String(s.notes||''),i=n.indexOf(u),f=i>0&&/(?:^|\s)(\d(?:-\d)?)(?:st|nd|rd|th)?[ ]+$/.exec(n.slice(n.lastIndexOf('\n',i)+1,i)),id=/\/property\/(\d+)/.exec(u);
+ return host+(f?' · '+f[1]+(f[1].length>1?'':'ος')+' όροφος':id?' '+id[1]:'')}
+// First time only: the ads written in the notes are put next to the contacts. One seller gets all of them; as many sellers as ads
+// go in the same order; one ad goes to every named contact (else to the first row). Anything else stays under "Άλλες αγγελίες".
+function adRows(s){const U=adsInNotes(s),R=consOf(s).filter(r=>r.raw||r.em);if(!U.length||!R.length)return null;
+ const key=r=>r.name.toLowerCase().trim(),A=[...new Set(R.map(key))];
+ const lk=R.map((r,i)=>U.length===1&&A.length>1?(key(r)||(!R.some(key)&&i===0)?U[0]:''):A.length===1&&(A[0]||i===0)?U.join(' '):A.length===U.length&&A.every(Boolean)?U[A.indexOf(key(r))]:'');
+ return lk.some(Boolean)?lk.join('; ').replace(/(;\s*)+$/,''):null}
+function adFill(){let n=0;for(const s of [...S.sites.values()]){if(s.qLink||'qLink' in ((OV[s.code]||{})._t||{}))continue;const v=adRows(s);if(v){save(s.code,{qLink:v});n++}}return n>0}
+const adBtn=(s,u)=>h('a',{class:'btn ad',href:u,target:'_blank',rel:'noopener noreferrer',title:u,text:'🔗 '+adName(s,u)});
 function drawCons(box,s,ro,R0){let R=R0||consOf(s);
  const row=(r,i)=>{const inp=(k,ph,type)=>h('input',{type:type||'text',value:r[k],placeholder:ph,disabled:ro,inputmode:k==='tel'?'tel':k==='em'?'email':null,autocomplete:'off',style:'width:100%',on:{input:e=>{R[i][k]=e.target.value;if(k!=='em')R[i].ed=true;saveCons(s.code,R);drawInfoCalc()}}});
-  return h('div',{class:'con'},inp('name','π.χ. Νίκος (πωλήσεις)'),inp('tel','69xxxxxxxx'),inp('em','sales@…'),ro||R.length<2?h('span'):h('button',{type:'button',class:'chip',title:'Αφαίρεση επαφής','aria-label':'Αφαίρεση επαφής',text:'×',on:{click:()=>{R.splice(i,1);saveCons(s.code,R);drawCons(box,S.sites.get(s.code),ro);drawInfoCalc()}}}))};
+  const L=urlsIn(r.lk),edit=h('input',{type:'url',value:r.lk||'',placeholder:'https://… (link της αγγελίας)',autocomplete:'off',hidden:true,style:'flex:1 1 100%',on:{input:e=>{R[i].lk=e.target.value;saveCons(s.code,R)},change:()=>drawCons(box,S.sites.get(s.code),ro)}});
+  const ads=L.length||!ro?h('div',{class:'ads'},...L.map(u=>adBtn(s,u)),ro?'':h('button',{type:'button',class:'adEd',text:L.length?'αλλαγή link':'＋ link αγγελίας',on:{click:()=>{edit.hidden=!edit.hidden;if(!edit.hidden)edit.focus()}}}),ro?'':edit):'';
+  return h('div',{class:'con'},inp('name','π.χ. Νίκος (πωλήσεις)'),inp('tel','69xxxxxxxx'),inp('em','sales@…'),ro||R.length<2?h('span'):h('button',{type:'button',class:'chip',title:'Αφαίρεση επαφής','aria-label':'Αφαίρεση επαφής',text:'×',on:{click:()=>{R.splice(i,1);saveCons(s.code,R);drawCons(box,S.sites.get(s.code),ro);drawInfoCalc()}}}),ads)};
+ const left=adsInNotes(s).filter(u=>!R.some(r=>urlsIn(r.lk).includes(u)));
  box.replaceChildren(h('div',{class:'con hd'},h('span',{text:'Όνομα'}),h('span',{text:'Τηλέφωνο'}),h('span',{text:'Email'}),h('span')),...R.map(row),
   s.phone&&!s.contacts?h('p',{class:'sub',style:'margin:2px 0',text:'Από το φύλλο: '+s.phone}):'',
-  ro?'':h('button',{type:'button',class:'btn',style:'margin-top:2px',text:'＋ Επαφή',on:{click:()=>{R=consOf(S.sites.get(s.code));const l=R[R.length-1];if(l.raw||l.em)R.push({raw:'',name:'',tel:'',em:'',ed:true});drawCons(box,s,ro,R);const ins=box.querySelectorAll('.con:not(.hd)');ins[ins.length-1]?.querySelector('input')?.focus()}}}))}
+  left.length?h('div',{class:'ads',style:'margin-bottom:8px'},h('span',{class:'sub',text:'Άλλες αγγελίες:'}),...left.map(u=>adBtn(s,u))):'',
+  ro?'':h('button',{type:'button',class:'btn',style:'margin-top:2px',text:'＋ Επαφή',on:{click:()=>{R=consOf(S.sites.get(s.code));const l=R[R.length-1];if(l.raw||l.em||l.lk)R.push({raw:'',name:'',tel:'',em:'',lk:'',ed:true});drawCons(box,s,ro,R);const ins=box.querySelectorAll('.con:not(.hd)');ins[ins.length-1]?.querySelector('input')?.focus()}}}))}
 // € per m² from the price and surface fields: one value, or a rough range (lowest/lowest to highest/highest)
 function ppm(s){const U=unitsOf(s);if(U.length>1){const v=U.map(u=>ppmOne(u.p,u.a)).filter(Boolean).flat();if(!v.length)return null;const lo=Math.min(...v),hi=Math.max(...v);return lo===hi?[lo]:[lo,hi]}const p=nums(s.qPrice,true).filter(n=>n>=10000),a=nums(s.qSurface).filter(n=>n>=15&&n<1000);if(!p.length||!a.length)return null;
  const lo=Math.round(Math.min(...p)/Math.min(...a)),hi=Math.round(Math.max(...p)/Math.max(...a));return lo===hi||p.length===1&&a.length===1?[lo]:[Math.min(lo,hi),Math.max(lo,hi)]}
@@ -1041,7 +1064,7 @@ async function xDictBack(W,ft){X.dictExtra=[];const sh=await xSheet(W,TELTAB);if
 // write a name next to a number in the site's contacts, or add the number there; any other text in the row stays
 function putContact(s0,key,name){const s=S.sites.get(s0.code),mail=key.includes('@');
  // numbers that so far exist only in the older "phone" field become contact rows, so none of them is hidden
- let R=consOf(s).filter(r=>r.raw||r.em);if(!s.contacts&&s.phone)R=[...String(s.phone).split(/[\/,;]/).map(x=>x.trim()).filter(Boolean).map(x=>({raw:x,em:''})),...R];
+ let R=consOf(s).filter(r=>r.raw||r.em||r.lk);if(!s.contacts&&s.phone)R=[...String(s.phone).split(/[\/,;]/).map(x=>x.trim()).filter(Boolean).map(x=>({raw:x,em:''})),...R];
  const i=R.findIndex(r=>mail?emailsIn(r.em+' '+r.raw).includes(key):phones(r.raw).map(telKey).includes(key));
  if(i<0)R.push({raw:mail?name:[name,key].filter(Boolean).join(', '),em:mail?key:''});
  else if(name){const r=R[i],old=nameOf(r);r.raw=old&&r.raw.includes(old)?r.raw.replace(old,()=>name):r.raw?name+', '+r.raw:name}
@@ -1159,7 +1182,7 @@ const COLS=[['code','Κωδικός'],['address','Διεύθυνση'],['day','�
 function renderList(){const pb=$('pbody');const rows=visible().sort((a,b)=>{const k=S.sort;const kv=o=>k==='view'?viewScore(o):k==='qPrice'?(nums(o.qPrice,true).filter(n=>n>=10000)[0]??null):o[k];let x=kv(a),y=kv(b);if(x==null)return 1;if(y==null)return -1;return typeof x==='number'?x-y:String(x).localeCompare(String(y))}).sort((a,b)=>(!!a.dropped)-(!!b.dropped));
  const t=h('table',{class:'stack',id:'list'},h('thead',null,h('tr',null,...COLS.map(([k,l])=>h('th',{text:l+(S.sort===k?' ↓':''),on:{click:()=>{S.sort=k;renderList()}}})))),h('tbody',null,...rows.map(s=>h('tr',{style:s.dropped?'opacity:.45':'',title:s.dropped?'Απορρίφθηκε':'',on:{click:()=>select(s.code)}},h('td',null,h('span',{class:'dot',style:'background:'+colorOf(s)}),s.code),h('td',{text:s.address||''}),h('td',{text:s.day?s.day+'/'+s.stop:'—'}),h('td',{text:s.metroMin??'—'}),h('td',{text:s.parkMin??'—'}),h('td',{text:({g:'ανοιχτή',p:'σχολείο',a:'κτίριο μακριά',r:'κτίριο κοντά'})[viewScore(s)]||'—'}),h('td',{text:s.rating||'—'}),h('td',{text:s.qPrice||'—'}),h('td',{text:gr(stat(s))})))));
  pb.replaceChildren(h('p',{class:'sub',text:rows.length+' εργοτάξια ταιριάζουν'}),t)}
-function tsv(rows){const K=['code','address','area','tk','day','stop','lat','lng','metro','parkNear','parkLarge','openNext','railM','busyRoad','stage','storeys','engineer','facade','backFacade','sunWinter','sunSummer','front','streetW','oppFloors','myFloor','facing','noise','sun','status','rating','dropReason','tags','qFloors','qSurface','qPrice','qVisit','qDelivery','qExtras','qEnergy','qEmail','contacts','notes','folder'];const c=v=>String(Array.isArray(v)?v.join(', '):v??'').replace(/[\t\n\r]+/g,' ');return [K.join('\t'),...rows.map(s=>K.map(k=>c(s[k])).join('\t'))].join('\n')}
+function tsv(rows){const K=['code','address','area','tk','day','stop','lat','lng','metro','parkNear','parkLarge','openNext','railM','busyRoad','stage','storeys','engineer','facade','backFacade','sunWinter','sunSummer','front','streetW','oppFloors','myFloor','facing','noise','sun','status','rating','dropReason','tags','qFloors','qSurface','qPrice','qVisit','qDelivery','qExtras','qEnergy','qEmail','qLink','contacts','notes','folder'];const c=v=>String(Array.isArray(v)?v.join(', '):v??'').replace(/[\t\n\r]+/g,' ');return [K.join('\t'),...rows.map(s=>K.map(k=>c(s[k])).join('\t'))].join('\n')}
 if(0)addEventListener('claude:export',e=>e.detail.setRows('#list',visible().map(s=>({Code:s.code,Address:s.address||'',Day:s.day?s.day+'/'+s.stop:'',Metro:s.metro||'',Park:s.parkNear||'','Street façade faces':s.front||'',Rating:s.rating||'',Status:stat(s)+(s.dropped&&s.dropReason?' ('+s.dropReason+')':''),Keywords:tagsOf(s).join(', '),Notes:s.notes||'','Street View':s.lat!=null?sv(s):''}))));
 
 // ---------- filters
