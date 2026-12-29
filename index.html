@@ -658,6 +658,9 @@ async function xSync(){if(D.state!=='ok'||!D.xl){X.none=!D.xl;return}
    createSite({code,address:addr,lat:loc.la,lng:loc.ln,kind:'custom',status:'To visit',area:pre==='IR'?'Irakleio':pre==='NI'?'Nea Ionia':pre,locSrc:'Excel pin position',folder:(code+' '+addr).trim().replace(/[\\/:*?"<>|]/g,'-'),created:new Date().toISOString()});
    upsertMarker(S.sites.get(code));touched=true;extra=true}}}
  X.rows=new Set(W.byCode.keys());
+ // an address corrected in Excel, for the sites that were added by hand (their address came from there)
+ if(W.cols.address)for(const[code,row]of W.byCode){const s=S.sites.get(code);if(!s||s.kind!=='custom')continue;
+  const a=String(cellVal(row.cells[W.cols.address],W.SS)??'').trim();if(a&&a!==String(s.address||'').trim()){save(code,{address:a},true);touched=true}}
  for(const[code,row]of W.byCode){const s=S.sites.get(code);if(!s)continue;const B=X.base[code]||(X.base[code]={}),P=X.pend[code]||{},patch={};
   for(const k of XK){const col=W.cols[k];if(!col)continue;const ev=xNorm(k,cellVal(row.cells[col],W.SS)),mv=mapVal(s,k);
    if(k in P){if(ev===P[k].v){delete P[k];B[k]=ev}else if(k in B&&ev!==B[k]&&ft>P[k].t){delete P[k];B[k]=ev;if(ev!==mv)patch[k]=ev}}
@@ -1007,7 +1010,8 @@ function contactOf(s){const own=[s.contacts,s.phone].filter(Boolean).join('\n');
  // digit runs that look like a phone number but have the wrong length
  const bad=(own.match(/(?:\+30[\s-]?)?\d(?:[\s-]?\d){6,}/g)||[]).map(x=>x.replace(/[\s-]/g,'')).filter(x=>!phones(x).length);
  // names: the text next to each number or email, one per person (a person = one contact row)
- const names=[];for(const r of consOf(s)){const t=nameOf(r);if(t)names.push(t)}
+ const direct=consOf(s).some(r=>!isAgent(r.raw)&&phones(r.raw).length); // next to a direct number, the agency is not the builder's name
+ const names=[];for(const r of consOf(s)){const t=nameOf(r);if(t&&!(direct&&isAgent(r.raw)))names.push(t)}
  const ag=new Set();for(const r of consOf(s))if(isAgent(r.raw))for(const k of [...phones(r.raw).map(telKey),...emailsIn(r.em+' '+r.raw)])ag.add(k);
  return{ph,em,bad,names,ag,co:String(s.qCompany||'').trim(),coK:coKey(s.qCompany),ref:codeIn(s.contacts).filter(c=>c!==s.code)}}
 function builders(){const info=new Map(),par=new Map(),find=x=>{while(par.get(x)!==x)x=par.get(x);return x},join=(a,b)=>{for(const x of [a,b])if(!par.has(x))par.set(x,x);par.set(find(a),find(b))};
